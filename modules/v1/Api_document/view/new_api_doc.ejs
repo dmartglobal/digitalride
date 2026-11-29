@@ -1,0 +1,1436 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">
+<html lang="en">
+	<head>
+	<meta http-equiv="content-type" content="text/html; charset=ISO-8859-1"> 
+	<link href="https://unpkg.com/vuetify@1.0.17/dist/vuetify.min.css" type="text/css" rel="stylesheet">
+	<link href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700|Material+Icons" rel="stylesheet">
+	<link rel="shortcut icon" href="<%= globals.base_url %>api/public/images/icons/logo.png">
+	<title><%= globals.app_name %> API</title> 
+	<style type="text/css">
+		.medium-text{
+			font-size: 18px;
+			color:white;
+		}
+		.js div#preloader{ 
+			position: fixed; 
+			left: 0; 
+			top: 0; 
+			z-index: 999; 
+			width: 100%; 
+			height: 100%; 
+			overflow: visible; 
+			background: #fff url('<%= globals.base_url %>api/public/images/ripple.gif') no-repeat center center; 
+		}
+	</style>
+	</head>
+	<body class="js">
+		<div id="preloader"></div>
+		<div id="app">
+			<v-app id="inspire" style = "background-image:url('<%= globals.base_url %>api/public/images/icons/logo.png') no-repeat center center !important;">
+				<v-layout justify column>
+					<v-flex style="margin:10px auto 10px auto; padding:0px; text-align:center;" center right sm2 xs2 md2 lg2 xl2>
+						<img src='<%= globals.base_url %>api/public/images/icons/logo.png %>' width="120px"><br>
+						<strong style="font-size:24px;"><%= globals.app_name %> API LIST</strong><br><br>
+					</v-flex>
+					<v-flex style="margin:0px auto; padding:0px; text-align:center;" center right sm2 xs2 md2 lg2 xl2>
+						<div style="margin:0px auto; text-align:center; position:sticky; font-size:18px;">
+							<v-alert :value="true" outline color="white" style="padding:5px;">
+								<v-chip color="green" text-color="white">
+									<v-avatar>
+										<v-icon>bookmark</v-icon>
+									</v-avatar>TOTAL {{messages.length}} API's
+								</v-chip>
+								<a href="#USER">
+									<v-chip color="green" text-color="white">
+										<v-avatar>
+											<v-icon>bookmark</v-icon>
+										</v-avatar> {{messages.length}} API's FOR USER
+									</v-chip>
+								</a>
+							</v-alert>
+							<span><b>Server URL :-</b> <%= globals.port_base_url %>api/v1</span><br>
+							<span><b>Header Parameters :-</b> api-key,token,Accept-Language</span><br>
+							<span style="color:#ccc;"><b>api-key</b> : DIGITALRIDE</span><br>
+							<span><b style="color:red;">If Device Token not get pass key with blank value</b></span><br>
+							<span><b style="color:orangered;">All listing api return status code "HTTP_OK[200] - code : 2" also on empty list.<br> </b></span>
+							<span><b style="color:orangered;">Upload image in S3 BUCKET.</b><br></span>
+							<span><b style="color:orangered;">Directory for CUSTOMER => customer/<br></b></span>
+							<span><b style="color:orangered;">Directory for DRIVER => driver/<br></b></span>
+							<span><b style="color:orangered;">Directory for DOCUMENTS => driver/documents/<br></b></span>
+							<span> 
+								<b style="color: orangered"><a href="<%= globals.base_url %>home/terms_and_conditions">terms_and_condition</a></b>
+							</span>
+							<br><br>
+						</div>
+					</v-flex>
+					<v-flex style="margin:0px auto;" center right sm2 xs2 md2 lg2 xl2>
+						<a target="_blank" href='<%= globals.port_base_url %>api/v1/Api_document/user_list'>
+							<v-btn color="blue-grey" class="white--text">
+								USER LIST <v-icon right dark>people</v-icon>
+							</v-btn>
+						</a>
+						<a target="_blank" href='<%= globals.port_base_url %>api/v1/Api_document/code'>
+							<v-btn color="blue-grey" class="white--text">
+								CODE REFERENCE <v-icon right dark>code</v-icon>
+							</v-btn>
+						</a>	
+						<a target="_blank" href='<%= globals.base_url %>api/enc_dec.php'>
+							<v-btn color="blue-grey" class="white--text">
+								ENCRYPTION URL <v-icon right dark>lock</v-icon>
+							</v-btn>
+						</a>	
+
+					</v-flex>
+					<v-flex style="margin:0px auto 10px auto; padding:0px; text-align:center;" center right sm2 xs2 md2 lg2 xl2>
+						<br><br><br>
+						<span id='USER'></span>
+					</v-flex>
+					<v-expansion-panel popout>
+						<v-expansion-panel-content v-for="(message, i) in messages" :key="i" hide-actions>
+							<v-layout slot="header" align-center row spacer>
+								<v-flex sm1 xs1 md1 lg1 xl1>
+									<v-avatar slot="activator" size="36px">
+										<v-icon :color="message.color">{{ message.icon }}</v-icon>
+									</v-avatar>
+								</v-flex>
+								<v-flex sm3 xs3 md3 lg3 xl3>
+									<strong v-html="message.title"></strong>
+									<v-chip v-if="message.meth" :color="`${message.color} lighten-4`" label small class="ml-0">
+										{{ message.meth }}
+									</v-chip>
+								</v-flex>
+								<v-flex sm3 xs3 md3 lg3 xl3>
+									<strong v-html="message.name"></strong><br>
+									<span v-if="message.updated" style="color:orange">{{ message.updated }}</span>
+									<span v-if="message.new_added" style="color:green"><span v-html="message.new_added"></span></span>
+								</v-flex>
+								<v-flex sm4 xs4 md4 lg4 xl4>
+									<v-flex v-if="message.link" class="grey--text" ellipsis hidden-sm-and-down>
+										{{ message.link }}
+									</v-flex>
+									<v-flex class="grey--text" ellipsis hidden-sm-and-down>
+										<span v-if="message.imp" style="color:darkred">SHOW IMPORTANT NOTE INSIDE</span>
+									</v-flex>
+								</v-flex>	
+							</v-layout>
+							<v-card dark>
+								<v-container>
+									<v-layout v-if="message.new_tag === '0' ">
+										<v-flex xs12 align-end flexbox>
+											<v-alert v-if="message.new_added" :value="true" outline color="white" style="padding:5px;">
+												<v-chip color="green" text-color="white">
+													<v-avatar>
+														<v-icon>fiber_new</v-icon>
+													</v-avatar> NEW
+												</v-chip>
+												<span v-html="message.new_added"></span>
+											</v-alert>
+											<v-alert v-if="message.updated" :value="true" outline color="white" style="padding:5px;">
+												<v-chip color="orange" text-color="white">
+													<v-avatar>
+														<v-icon>update</v-icon>
+													</v-avatar> UPDATED
+												</v-chip>
+												<span>{{ message.updated }}</span>
+											</v-alert>
+											<v-alert :value="true" outline color="white" style="padding:5px;">
+												<v-chip color="teal" text-color="white">
+													<v-avatar>
+														<v-icon>check_circle</v-icon>
+													</v-avatar> MANDATORY
+												</v-chip>
+												{{message.mandatory}}
+											</v-alert>
+											<v-alert :value="true" outline color="white" style="padding:5px;">
+												<v-chip outline color="#F0F4C3">
+													<v-avatar>
+														<v-icon>check_circle</v-icon>
+													</v-avatar>OPTIONAL
+												</v-chip>
+												<span>{{ message.optional }}
+											</v-alert>
+											<v-alert v-if="message.link" :value="true" outline color="white" style="padding:5px;">
+												<v-chip color="light-green darken-2" text-color="white">
+													<v-avatar>
+														<v-icon>explore</v-icon>
+													</v-avatar> LINK
+												</v-chip>
+												<span>{{ message.link }}
+											</v-alert>
+											<v-alert v-if="message.imp" :value="true" outline color="white" style="padding:5px;">
+												<v-chip color="red darken-2" text-color="white">
+													<v-avatar>
+														<v-icon>flight_land</v-icon>
+													</v-avatar> IMPORTANT
+												</v-chip>
+												<p v-html="message.imp"></p>
+											</v-alert>
+											<v-alert v-if="message.notes" :value="true" outline color="white" style="padding:5px;">
+												<v-chip color="blue lighten-1" text-color="white">
+													<v-avatar>
+														<v-icon>bookmark</v-icon>
+													</v-avatar> NOTES
+												</v-chip>
+												<span>{{ message.notes }}
+											</v-alert>
+											<v-alert v-if="message.example" :value="true" outline color="white" style="padding:5px;">
+												<v-chip color="red darken-2" text-color="white">
+													<v-avatar>
+														<v-icon>check_circle</v-icon>
+													</v-avatar> EXAMPLE
+												</v-chip>
+												<p v-html="message.example"></p>
+											</v-alert>
+											<v-layout style="margin-top:-4px">
+												<v-flex xs6 align-end flexbox>
+													<v-alert :value="true" outline color="yellow" icon="priority_high" style="padding:5px;">
+															<span class="grey--text">HEADER : {{ message.is_header }}, PUSH : {{ message.is_push }}</span><br>
+															<span>HEADER : {{ message.header }}</span>
+													</v-alert>
+												</v-flex>
+												<v-flex xs6 align-end flexbox>
+													<v-alert style="margin-left:4px; padding:5px;" :value="true" outline color="yellow" icon="priority_high">
+														STATUS : <span v-html="message.status"></span>
+													</v-alert>
+												</v-flex>
+											</v-layout>		
+										</v-flex>
+									</v-layout>
+								</v-container>
+								<v-card-actions>
+								</v-card-actions>
+							</v-card>
+						</v-expansion-panel-content>
+					</v-expansion-panel>
+				</v-layout>
+			</v-app>
+		</div>
+		<div id="asd"></div>
+
+		<script src="https://ajax.googleapis.com/ajax/libs/jquery/3.3.1/jquery.min.js"></script>
+		<script src="https://unpkg.com/vue/dist/vue.js"></script>
+		<script src="https://unpkg.com/vuetify@1.0.17/dist/vuetify.min.js"></script>
+		<script src="https://unpkg.com/babel-polyfill/dist/polyfill.min.js"></script>
+
+		<script>
+
+			jQuery(document).ready(function($) {  
+				$('#preloader').fadeOut('slow',function(){$(this).remove();});
+			});
+
+			new Vue({
+			el: '#app',
+			data: () => ({
+					messages: [
+						{
+							new_tag: '1',
+							color: 'green',
+							title: 'DRIVER API',
+							icon: 'person_add',
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '1 : DRIVER',
+							name: 'OTP VERIFICATION',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/driver/otp_verification",
+							mandatory: "country_code, phone",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to otp verification",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '2: DRIVER',
+							name: 'VERIFY REFERRAL CODE',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/driver/verify_referral_code",
+							mandatory: "referral_code",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to get the referral code avail or not",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '3 : DRIVER',
+							name: 'VERIFICATION',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/driver/verification",
+							mandatory: "",
+							optional :"email, phone",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to verified email and phone number",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '4 : DRIVER',
+							name: 'SIGNUP',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/driver/signup",
+							mandatory: "name, email, gender. country_code, phone.emergency_country_code, emergency_phone. location,city, latitude, longitude, blood_group,  device_type, device_name, device_token",
+							optional :"uuid,os_version, modal_name,referral_code, ip ",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to driver signup",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '5 : DRIVER',
+							name: 'LOGIN',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/driver/login",
+							mandatory: "country_code, phone, device_type, device_token, device_name",
+							optional :"uuid, os_version, ip",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to driver login with the mobile number or email",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>4. HTTP_OK[200] - code : 13 <br>5. HTTP_OK[200] - code : 14 <br>6. HTTP_OK[200] - code : 15<br>6. HTTP_OK[200] - code : 16<br>7. HTTP_OK[200] - code : 17 <br>8. HTTP_OK[200] - code : 18",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '6 : DRIVER',
+							name: 'GET VEHICLE FAREESTIMATION',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/driver/vehicle_fareestimation",
+							mandatory: "pickup_address,pickup_latitude,pickup_longitude,dropoff_address,dropoff_latitude,dropoff_longitude",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to get vehicle list",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '7: DRIVER',
+							name: 'ADD DRIVER INFO',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/driver/add_driver_info",
+							mandatory: "vehicle_id, passport_number, licence_number,vehicle_color,plate_number",
+							optional :"licence_issue_date, licence_expiry_date,registration_number, fitness_certificate_number,tax_token_number,type_of_cng,route_permit_number,vehicle_image",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to add driver information",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1  <br>3. HTTP_OK[200] - code : 14 <br>4. HTTP_OK[200] - code : 15<br>5. HTTP_OK[200] - code : 16<br>6. HTTP_OK[200] - code : 17 <br>7. HTTP_OK[200] - code : 18",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '8: DRIVER',
+							name: 'ADD COMPANY INFO',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/driver/add_company_info",
+							mandatory: "vehicle_id,company_name, registration_number, licence_number, TIN_certificate_number, email, country_code,phone,address,latitude,longitude",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to add driver information",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1  <br>3. HTTP_OK[200] - code : 14 <br>4. HTTP_OK[200] - code : 15<br>5. HTTP_OK[200] - code : 16<br>6. HTTP_OK[200] - code : 17 <br>7. HTTP_OK[200] - code : 18",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '9: DRIVER',
+							name: 'ADD VEHICLE INFO',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/driver/add_vehicle_info",
+							mandatory: "vehicle_type,vehicle_id, vehicle_color,plate_number",
+							optional :"make, model,year, registration_number,fitness_certificate_number,tax_token_number,plate_number,vehicle_image",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to add driver vehicle information",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 13 <br>4. HTTP_OK[200] - code : 15 <br>5. HTTP_OK[200] - code : 16<br>6. HTTP_OK[200] - code : 17<br>7. HTTP_OK[200] - code : 18",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '10: DRIVER',
+							name: 'ADD VEHICLE OWNER INFO',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/driver/add_vehicle_owner_info",
+							mandatory: "vehicle_id,name,country_code, phone,TIN_number, NID_number",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to add vehicle owner information",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 13 <br>4. HTTP_OK[200] - code : 14 <br>5. HTTP_OK[200] - code : 16<br>6. HTTP_OK[200] - code : 17 <br>7. HTTP_OK[200] - code : 18",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '11: DRIVER',
+							name: 'SAVE EDIT DRIVER DOCUMENT',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/driver/save_edit_driver_documents",
+							mandatory: "vehicle_id,vehicle_type,passport_size_photo,national_id_card,driving_licence, driver_present_address, vehicle_registration_certificate, tax_token",
+							optional :"vehicle_insurance,other_document,plate_number,fitness_certificate,route_permit_certificate,company_registration_certificate,company_trade_licence,company_tin_certificate,",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to save and edit driver document",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 13 <br>4. HTTP_OK[200] - code : 14 <br>5. HTTP_OK[200] - code : 15<br>6. HTTP_OK[200] - code : 17 <br>7. HTTP_OK[200] - code : 18",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '12: DRIVER',
+							name: 'ADD BANK INFO',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/driver/add_bank_info",
+							mandatory: "bank_name,account_holder_name,account_number, routing_number",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to add bank information",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 13 <br>4. HTTP_OK[200] - code : 14 <br>5. HTTP_OK[200] - code : 15<br>6. HTTP_OK[200] - code : 16<br>7. HTTP_OK[200] - code : 17",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '13: DRIVER',
+							name: 'DETAILS',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/driver/details",
+							mandatory: "",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to get driver info from users id",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2 ",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '14: DRIVER',
+							name: 'EDIT PROFILE',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/driver/edit_profile",
+							mandatory: "name, email, country_code, phone, location,latitude,longitude,city",
+							optional :"profile_image, emergency_phone, emergency_country_code",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to edit profile",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2 ",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '15: DRIVER',
+							name: 'SERVICEONOFF',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/driver/serviceonoff",
+							mandatory: "is_service",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to on and off service by driver",
+							imp: "1. is_service should be (On, Off) status.",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 ",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '16 : DRIVER',
+							name: 'NOTIFICATION LIST',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/driver/notification_list",
+							mandatory: "page",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to get all notification.",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '17 : DRIVER',
+							name: 'CHECK RIDE STATUS',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/driver/check_ride_status",
+							mandatory: "",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to get check ride status api.",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '18: DRIVER',
+							name: 'ACCEPT REQUEST',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/driver/accept_request",
+							mandatory: "ride_id",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to accept ride request.",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2 ",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '19: DRIVER',
+							name: 'ARRIVED REQUEST',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/driver/arrived_request",
+							mandatory: "ride_id",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to arrived ride request.",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2 ",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '20: DRIVER',
+							name: 'START REQUEST',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/driver/start_request",
+							mandatory: "ride_id",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to start request.",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2 ",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '21: DRIVER',
+							name: 'COMPLETE REQUEST',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/driver/complete_request",
+							mandatory: "ride_id,dropoff_address,dropoff_latitude,dropoff_longitude,distance",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to complete request.",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2 ",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '22: DRIVER',
+							name: 'REJECT REQUEST',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/driver/reject_request",
+							mandatory: "ride_id",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to reject request.",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2 ",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '23: DRIVER',
+							name: 'CANCEL REQUEST',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/driver/cancel_request",
+							mandatory: "ride_id",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to cancel request.",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2 ",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '24: DRIVER',
+							name: 'RIDE DETAILS',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/driver/ride_details",
+							mandatory: "ride_id",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to get ride details with the ride id.",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2 ",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '25: DRIVER',
+							name: 'MY RIDES',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/driver/my_rides",
+							mandatory: "page",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to get all completed ride request.",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2 ",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '26 : DRIVER',
+							name: 'ADD RATE',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/driver/add_rate",
+							mandatory: "ride_id,customer_id,rate,",
+							optional :"review",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to add rate and review.",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2",
+							new_added: "09 OCT 2019",
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '27: DRIVER',
+							name: 'EARNING DETAILS',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/driver/earning_details",
+							mandatory: "page",
+							optional :"from_date, to_date",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to get the drivers earning details.",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2 ",
+							imp : "<br>1. date should be Y-M-D formate",
+							new_added: "09 OCT 2019"
+						},						
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '28: DRIVER',
+							name: 'UPDATE DEVICE',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/driver/update_device",
+							mandatory: "device_token, device_type",
+							optional :"device_name, uuid, os_version,model_name,ip, api_version",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to update device",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2 ",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '29: DRIVER',
+							name: 'UPDATE LOCATION',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/driver/update_location",
+							mandatory: "",
+							optional :"location, latitude, longitude",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to update location",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2 ",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '30: DRIVER',
+							name: 'CONTACT US',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/driver/contactus",
+							mandatory: "name,country_code,phone,comment,email",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to add contact us details",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 ",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '31 : DRIVER',
+							name: 'LOGOUT',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/driver/logout",
+							mandatory: "",
+							optional: "",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key, token",
+							notes: "This api is used to logout from device",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1<br>",
+							imp: "",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '32 : DRIVER',
+							name: 'Current Promotion',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/driver/get_current_promotion",
+							mandatory: "page",
+							optional: "",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key, token",
+							notes: "This api is used to get current Promotion and History",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1<br>",
+							imp: "",
+							new_added: "23 March 2021"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '33 : DRIVER',
+							name: 'Current Bonus History',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/driver/get_current_bonus",
+							mandatory: "page",
+							optional: "",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key, token",
+							notes: "This api is used to get current Bonus History",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1<br>",
+							imp: "",
+							new_added: "23 March 2021"
+						},		
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '34: DRIVER',
+							name: 'Payment DETAILS',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/driver/driver_payment_history",
+							mandatory: "page",
+							optional :"from_date, to_date",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to get the drivers payment details.",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2 ",
+							imp : "<br>1. date should be Y-M-D formate",
+							new_added: "29 MAR 2021"
+						},		
+						{
+							new_tag: '1',
+							color: 'green',
+							title: 'CUSTOMER API',
+							icon: 'perm_media',
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '1 : CUSTOMER',
+							name: 'OTP VERIFICATION',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/customer/otp_verification",
+							mandatory: "country_code, phone",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to otp verification",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '2 : CUSTOMER',
+							name: 'VERIFICATION',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/customer/verification",
+							mandatory: "",
+							optional :"email, phone",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to verified email and phone number",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '3 : CUSTOMER',
+							name: 'VERIFY REFERRAL CODE',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/customer/verify_referral_code",
+							mandatory: "referral_code",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to verify referral code",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '4: CUSTOMER',
+							name: 'VEHICLE LIST',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/customer/get_vehicle_list",
+							mandatory: "",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to get vehicle list",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '5: CUSTOMER',
+							name: 'VEHICLE FARE ESTIMATION',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/customer/vehicle_fareestimation",
+							mandatory: "pickup_address,pickup_latitude,pickup_longitude,dropoff_address,dropoff_latitude,dropoff_longitude",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to get vehicle list",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '6 : CUSTOMER',
+							name: 'SIGNUP',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/customer/signup",
+							mandatory: "name,email,country_code,phone,device_type,device_token,os_version,device_name",
+							optional :"referral_code,referral_code_user_id,emergency_country_code,emergency_phone , ip,os_version, uuid",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to signup customer",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1",
+							imp : "1. if customer pass the referral_code at that time customer must need to pass referral code user id",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '7 : CUSTOMER',
+							name: 'LOGIN',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/customer/login",
+							mandatory: "country_code, phone, device_type, device_token,device_name",
+							optional :" os_version, ip, uuid",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to login customer with email or phone number",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '8 : CUSTOMER',
+							name: 'DETAILS',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/customer/details",
+							mandatory: "",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to get the customer details from his/her token",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '9: CUSTOMER',
+							name: 'EDIT PROFILE',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/customer/edit_profile",
+							mandatory: "name, email, country_code,phone,emergency_country_code,emergency_phone",
+							optional :"profile_image",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to edit customer profile.",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '10: CUSTOMER',
+							name: 'GET CARDS',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/customer/get_cards",
+							mandatory: "",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to get all card of that user.",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '11: CUSTOMER',
+							name: 'ADD CARD',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/customer/add_card",
+							mandatory: "cardholder_name, card_number, expiry_month,expiry_year,cvv_number",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to add card details pf that user.",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '12: CUSTOMER',
+							name: 'ADD ADDRESS',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/customer/add_address",
+							mandatory: "location,latitude,longitude,city,country,postal_code,address_type",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to add the address details of that user.",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '13: CUSTOMER',
+							name: 'GET ADDRESS LIST',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/customer/get_address_list",
+							mandatory: "",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to get all address list of that user which is added.",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '14: CUSTOMER',
+							name: 'DELETE ADDRESS',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/customer/delete_address",
+							mandatory: "address_id",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to delete address by addres id.",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '15: CUSTOMER',
+							name: 'NOTIFICATION LIST',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/customer/notification_list",
+							mandatory: "page",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to get all notification.",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '16: CUSTOMER',
+							name: 'GET DRIVERS LAT-LONG',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/customer/get_drivers_latlong",
+							mandatory: "driver_id, latitude, longitude",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to get drivers lat long through his id.",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '17: CUSTOMER',
+							name: 'CHECK RIDE STATUS',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/customer/check_ride_status",
+							mandatory: "",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to get check ride status api.",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '18 : CUSTOMER',
+							name: 'NEARBY DRIVER',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/customer/nearby_driver",
+							mandatory: "latitude,longitude",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to get all nearby driver through the lat-long and that drivers vehicle id.",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2",
+							new_added: "09 OCT 2019"
+						},
+
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '19: CUSTOMER',
+							name: 'FARE ESTIMATION',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/customer/fareestimation",
+							mandatory: "vehicle_id,pickup_address,pickup_latitude,pickup_longitude,dropoff_address,dropoff_latitude,dropoff_longitude",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to get fare estimation through that pickup lat-long and the dropoff lat-long and their vehicle id.",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '20 : CUSTOMER',
+							name: 'VERIFY PROMOCODE',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/customer/verify_promocode",
+							mandatory: "promocode",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to verify promocode which user choosed.",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '21: CUSTOMER',
+							name: 'PLACE ORDER',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/customer/place_order",
+							mandatory: "vehicle_id,pickup_address,pickup_latitude,pickup_longitude,dropoff_address,dropoff_latitude,dropoff_longitude,distance,base_fare,rate_per_min,rate_per_km,cancellation,amount,payment_type,ride_type",
+							optional :"wallet,driver_gender,schedule_date,schedule_time,promocode,promocode_id,promocode_type,promocode_amount",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to place order.",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2",
+							imp : "1. if promocode_id add that time promocode_type and amount also need to be add.<br> 2. wallet key will be use while user wants to pay with the wallet",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '22: CUSTOMER',
+							name: 'CANCEL REQUEST',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/customer/cancel_request",
+							mandatory: "ride_id, reason",
+							optional :"feedback",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to cancel order.",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '23: CUSTOMER',
+							name: 'CONFIRM RIDE',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/customer/confirm_ride",
+							mandatory: "ride_id, wallet, payment_type",
+							optional :"transaction_id",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to confirm ride order.",
+							imp : '1. If customer not having amount in his wallet then that time he should pass with perameter : 0.',
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '24: CUSTOMER',
+							name: 'RIDE DETAILS',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/customer/ride_details",
+							mandatory: "ride_id",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used get ride's all details.",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '25: CUSTOMER',
+							name: 'ADD RATE',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/customer/add_rate",
+							mandatory: "ride_id,driver_id,rate,",
+							optional :"review",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to add rate and review.",
+							imp : "1. rate_to : key must along with the Customer or Driver",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2",
+							new_added: "09 OCT 2019",
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '26 : CUSTOMER',
+							name: 'MY RIDES',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/customer/my_rides",
+							mandatory: "ride_type, page",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to add rate and review.",
+							imp : "ride type should be Future or Past" ,
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '27 : CUSTOMER',
+							name: 'ADD WALLET AMOUNT',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/customer/add_amount",
+							mandatory: "amount, transaction_id",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to add amount in wallet .",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '28 : CUSTOMER',
+							name: 'GET WALLET LISTING',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/customer/get_wallet_listing",
+							mandatory: "page",
+							optional :"from_date, to_date",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to get wallet listing with the from date and the to date which user given .",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2",
+							new_added: "09 OCT 2019"
+						},
+
+						// {
+						// 	new_tag : '0',
+						// 	color: 'teal',
+						// 	icon: 'supervisor_account',
+						// 	title: '7 : CUSTOMER',
+						// 	name: 'FORGOT PASSWORD',
+						// 	meth: 'POST',
+						// 	link: "<%= globals.port_base_url %>api/v1/customer/forgotpassword",
+						// 	mandatory: "email",
+						// 	optional :"",
+						// 	is_header: "YES",
+						// 	is_push: "NO",
+						// 	header: "api-key",
+						// 	notes: "This api is used to forgotpassword send password to the users email id.",
+						// 	status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2",
+						// 	new_added: "09 OCT 2019"
+						// },
+						// {
+						// 	new_tag : '0',
+						// 	color: 'teal',
+						// 	icon: 'supervisor_account',
+						// 	title: '8 : CUSTOMER',
+						// 	name: 'CHANGE PASSWORD',
+						// 	meth: 'POST',
+						// 	link: "<%= globals.port_base_url %>api/v1/customer/changepassword",
+						// 	mandatory: "old_password, new_password",
+						// 	optional :"",
+						// 	is_header: "YES",
+						// 	is_push: "NO",
+						// 	header: "api-key",
+						// 	notes: "This api is used to changepassword using the old password and the new password.",
+						// 	status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2",
+						// 	new_added: "09 OCT 2019"
+						// },
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '29 : CUSTOMER',
+							name: 'UPDATE LOCATION',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/customer/update_location",
+							mandatory: "",
+							optional :"location,latitude,longitude",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to update location.",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '30: CUSTOMER',
+							name: 'UPDATE DEVICE',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/customer/update_device",
+							mandatory: "device_token, device_type",
+							optional :"device_name, uuid, os_version,model_name, ip,api_version",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to update device.",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '31 : CUSTOMER',
+							name: 'CONTACT US',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/customer/contactus",
+							mandatory: "name,country_code,phone.email,message",
+							optional :"",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key",
+							notes: "This api is used to add a contact us through the name, email, and phone.",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1 <br>3. HTTP_OK[200] - code : 2",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '32 : CUSTOMER',
+							name: 'LOGOUT',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/customer/logout",
+							mandatory: "",
+							optional: "",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key, token",
+							notes: "This api is used to logout customer from device",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1<br>",
+							imp: "",
+							new_added: "09 OCT 2019"
+						},
+						{
+							new_tag : '0',
+							color: 'teal',
+							icon: 'supervisor_account',
+							title: '33 : Customer',
+							name: 'Current Bonus History',
+							meth: 'POST',
+							link: "<%= globals.port_base_url %>api/v1/customer/get_current_bonus",
+							mandatory: "page",
+							optional: "",
+							is_header: "YES",
+							is_push: "NO",
+							header: "api-key, token",
+							notes: "This api is used to get current Bonus History",
+							status: "<br>1. HTTP_OK[200] - code : 0 <br>2. HTTP_OK[200] - code : 1<br>",
+							imp: "",
+							new_added: "23 March 2021"
+						},						
+						{
+							new_tag: '1',
+							color: 'green',
+							title: '',
+							icon: '',
+						},
+					],
+				})
+			})
+		</script>
+	</body>
+</html>

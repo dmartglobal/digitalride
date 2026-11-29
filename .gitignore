@@ -1,0 +1,110 @@
+# ==========================================
+# Node.js dependencies
+# ==========================================
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# ==========================================
+# Environment variables and secrets
+# ==========================================
+.env
+.env.*
+!.env.example
+
+# Private keys, certificates and credentials
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+*.jks
+secrets/
+credentials/
+
+# ==========================================
+# Logs
+# ==========================================
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+lerna-debug.log*
+
+# ==========================================
+# Runtime and temporary files
+# ==========================================
+pids/
+*.pid
+*.pid.lock
+*.seed
+tmp/
+temp/
+
+# ==========================================
+# Build and coverage
+# ==========================================
+dist/
+build/
+coverage/
+.nyc_output/
+
+# ==========================================
+# IDE and editor files
+# ==========================================
+.idea/
+.vscode/
+*.iml
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# ==========================================
+# Operating system files
+# ==========================================
+.DS_Store
+.DS_Store?
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# ==========================================
+# Cache
+# ==========================================
+.cache/
+.npm/
+.eslintcache
+.parcel-cache/
+
+# ==========================================
+# Database backups and dumps
+# ==========================================
+*.sql
+*.sql.gz
+*.dump
+*.bak
+
+# ==========================================
+# Docker / local development overrides
+# ==========================================
+docker-compose.override.yml
+
+# ==========================================
+# Generated media and large files
+# ==========================================
+*.mp4
+*.tiff
+*.avi
+*.flv
+*.mov
+*.wmv
+
+# ==========================================
+# Optional local configuration
+# ==========================================
+*.local/config/constants.js
+/config/constants.js
