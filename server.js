@@ -44,10 +44,16 @@ const ReferralBonus = require('./modules/v1/Referrel_bonus/route');
  │ │ │ │ ┌────── month              1-12 or name
  │ │ │ │ │ ┌──── day of week        0-7 or name (0 or 7 are sunday)
  * * * * * *    */
-cron.schedule('59 * * * * *', function(){
-  common.later_ride_request_cron(function(res){  });
-  //common.driver_break_time_check_cron(function(res){ });
-});
+if (process.env.ENABLE_SCHEDULED_JOBS === 'true') {
+  cron.schedule('59 * * * * *', function(){
+    common.later_ride_request_cron(function(res){  });
+    //common.driver_break_time_check_cron(function(res){ });
+  });
+
+  console.log('Scheduled jobs enabled');
+} else {
+  console.log('Scheduled jobs disabled');
+}
 
 app = express();
 app.use(cors());
