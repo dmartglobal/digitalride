@@ -106,5 +106,5 @@ docker-compose.override.yml
 # ==========================================
 # Optional local configuration
 # ==========================================
-*.local/config/constants.js
-/config/constants.js
+
+
