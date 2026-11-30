@@ -81,8 +81,43 @@ var Validate = {
         }
 
 
-        var api_key = cryptoLib.decrypt(req.headers['api-key'], shaKey, globals.iv);
-        if (api_key == globals.api_key) {
+        const rejectInvalidApiKey = () => {
+            const responseData = {
+                code: '-1',
+                message: 'Invalid api-key',
+                data: ''
+            };
+
+            Validate.encryption(responseData, function(encryptedResponse) {
+                res.status(401);
+                res.json(encryptedResponse);
+            });
+        };
+
+        const encryptedApiKey = req.headers['api-key'];
+
+        if (
+            typeof encryptedApiKey !== 'string' ||
+            encryptedApiKey.trim() === '' ||
+            typeof globals.api_key !== 'string' ||
+            globals.api_key.trim() === ''
+        ) {
+            return rejectInvalidApiKey();
+        }
+
+        let api_key;
+
+        try {
+            api_key = cryptoLib.decrypt(
+                encryptedApiKey,
+                shaKey,
+                globals.iv
+            );
+        } catch (error) {
+            return rejectInvalidApiKey();
+        }
+
+        if (api_key === globals.api_key) {
             if (method.indexOf(path_data[path_data.length-1]) === -1) {
                 if (req.headers['token']) {
                     const token = '';//await Client.get(cryptoLib.decrypt(req.headers['token'], shaKey, globals.iv));
