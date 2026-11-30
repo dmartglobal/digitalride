@@ -1,72 +1,162 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <!-- <link rel="shortcut icon" href="<?php echo base_url();?>assets/images/<?php echo $this->fav_icon;?>"> -->
-    <title>User List</title>
-</head>
-<body>
-    <div>
-        <p style="font-size: 20px;"><b>User List</b></p>
-        <br>login_type :  S->Simple <!-- F->Facebook G->Google -->
-        <br><br>
-        <!-- <span><b style="color:red;">Note :- </b> U -> User </span>
-            <br> -->
-    </div><br>
-    <table id="myTable" border="1"> 
-        <thead> 
-        <tr> 
-            <th>ID</th>
-            <th>NAME</th>
-            <th>EMAIL</th>
-            <th>PASSWORD</th>
-            <th>USER_TYPE</th>
-            <th>TOKEN</th>
-            <th>COUNTRY_CODE</th>
-            <th>PHONE_NUMBER</th>
-            <th>STATUS</th>
-            <th>LOGIN_TYPE</th>
-            <th>LOGIN</th>
-            <th>UUID</th>
-            <th>OS_VERSION</th>
-            <th>DEVICE_TYPE</th>
-            <th>DEVICE_NAME</th>
-            <th>DEVICE_TOKEN</th>
-            <th>IP</th>
-            <th>LAST LOGIN</th>
-            <th>INSERTDATE</th>
-        </tr> 
-        </thead> 
-        <tbody> 
-            <% if(data != null){ %>
-            <% for (var i = 0; i < data.length; i++) { %>
-                <tr> 
-                    <td><%= data[i].id %></td>
-                    <td><%= data[i].name %></td>
-                    <td><%= data[i].email %></td>
-                    <td><%= data[i].password %></td>
-                    <td><%= data[i].user_type %></td>
-                    <td><%= data[i].token %></td>
-                    <td><%= data[i].country_code %></td>
-                    <td><%= data[i].phone %></td>
-                    <td><%= data[i].status %></td>
-                    <td><%= data[i].login_type %></td>
-                    <td><%= data[i].login %></td>
-                    <td><%= data[i].uuid %></td>
-                    <td><%= data[i].os_version %></td>
-                    <td><%= data[i].device_type %></td>
-                    <td><%= data[i].device_name %></td>
-                    <td><%= data[i].device_token %></td>
-                    <td><%= data[i].ip %></td>
-                    <td><%= data[i].last_login %></td>
-                    <td><%= data[i].insertdate %></td>
-                </tr> 
-            <% }             
-        }
-            %>
-        </tbody> 
-    </table> 
-     
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1">
 
+    <title>DigitalRide - Developer User List</title>
+
+    <style>
+        body {
+            margin: 30px;
+            background: #f5f7fa;
+            color: #263238;
+            font-family: Arial, sans-serif;
+        }
+
+        .container {
+            background: white;
+            padding: 24px;
+            border-radius: 8px;
+        }
+
+        h1 {
+            font-size: 24px;
+        }
+
+        .notice {
+            background: #e3f2fd;
+            padding: 14px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+
+        th, td {
+            padding: 12px;
+            border-bottom: 1px solid #ddd;
+            text-align: left;
+            white-space: nowrap;
+        }
+
+        th {
+            background: #455a64;
+            color: white;
+        }
+
+        tr:hover {
+            background: #f5f5f5;
+        }
+
+        .yes {
+            color: #2e7d32;
+            font-weight: bold;
+        }
+
+        .no {
+            color: #c62828;
+            font-weight: bold;
+        }
+
+        .back {
+            display: inline-block;
+            margin-bottom: 20px;
+            color: #1565c0;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+
+        <a class="back"
+           href="/api/v1/api_document/api_docs">
+            &larr; Back to API Documentation
+        </a>
+
+        <h1>DigitalRide Developer User List</h1>
+
+        <div class="notice">
+            Local recovery environment.
+            Only designated synthetic test accounts are displayed.
+            Passwords and session credentials are excluded.
+        </div>
+
+        <p>
+            <strong>Total displayed users:</strong>
+            <%= data ? data.length : 0 %>
+        </p>
+
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>User Type</th>
+                        <th>Phone</th>
+                        <th>City ID</th>
+                        <th>Status</th>
+                        <th>Verification</th>
+                        <th>Login</th>
+                        <th>Session Recorded</th>
+                        <th>Last Login</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    <% if (data && data.length > 0) { %>
+
+                        <% data.forEach(function(user) { %>
+
+                            <tr>
+                                <td><%= user.id %></td>
+                                <td><%= user.name %></td>
+                                <td><%= user.email %></td>
+                                <td><%= user.user_type %></td>
+
+                                <td>
+                                    <%= user.country_code %>
+                                    <%= user.phone %>
+                                </td>
+
+                                <td><%= user.city_id %></td>
+                                <td><%= user.status %></td>
+                                <td><%= user.is_verified %></td>
+                                <td><%= user.login %></td>
+
+                                <td class="<%= user.has_session ? 'yes' : 'no' %>">
+                                    <%= user.has_session ? 'Yes' : 'No' %>
+                                </td>
+
+                                <td><%= user.last_login %></td>
+                            </tr>
+
+                        <% }); %>
+
+                    <% } else { %>
+
+                        <tr>
+                            <td colspan="11">
+                                No synthetic recovery users found.
+                            </td>
+                        </tr>
+
+                    <% } %>
+                </tbody>
+            </table>
+        </div>
+    </div>
 </body>
 </html>
-    

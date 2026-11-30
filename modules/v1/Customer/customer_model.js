@@ -2955,18 +2955,52 @@ var Customer = {
     },
 
     //api user list
+    // Local developer diagnostic user list.
     api_user_list: function (callback) {
-        con.query("SELECT us.*,ud.token,ud.uuid,ud.os_version,ud.device_type,ud.device_name,ud.device_token,ud.ip FROM tbl_user us LEFT JOIN tbl_user_device ud ON ud.user_id=us.id ORDER BY us.id DESC LIMIT 10", function (err, result, fields) {
-            if (!err) {
-                if (result.length > 0) {
-                    callback(result);
-                } else {
-                    callback(null);
+        const sql = `
+            SELECT
+                us.id,
+                us.name,
+                us.email,
+                us.user_type,
+                us.country_code,
+                us.phone,
+                us.city_id,
+                us.status,
+                us.login,
+                us.is_verified,
+                us.last_login,
+                us.insertdate,
+                EXISTS (
+                    SELECT 1
+                    FROM tbl_user_device ud
+                    WHERE ud.user_id = us.id
+                      AND ud.user_type = us.user_type
+                      AND ud.token IS NOT NULL
+                      AND ud.token <> ''
+                ) AS has_session
+            FROM tbl_user us
+            WHERE us.email LIKE ?
+            ORDER BY us.id DESC
+            LIMIT 10
+        `;
+
+        con.query(
+            sql,
+            ['recovery.%@example.invalid'],
+            function (err, result) {
+                if (err) {
+                    console.error(
+                        'Developer user list query failed:',
+                        err.code
+                    );
+
+                    return callback(err, null);
                 }
-            } else {
-                callback(null);
+
+                return callback(null, result);
             }
-        });
+        );
     },
 
     //update status
