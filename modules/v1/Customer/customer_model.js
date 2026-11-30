@@ -229,6 +229,10 @@ var Customer = {
             if (!err) {
                 var new_user_id = '';
                 Customer.add_device_info(req, result.insertId, function (token) {
+                    if (!token) {
+                        return callback(null, t('text_user_err'), 0);
+                    }
+
                     new_user_id = result.insertId;
                     globals.login_user_id = new_user_id;
                     Customer.details(new_user_id, function (response, msg, code) {
@@ -263,6 +267,10 @@ var Customer = {
                 if (result[0] != undefined) {
                         if (result[0].status === 'Active') {
                             Customer.add_device_info(req, result[0].id,  function (token) {
+                                if (!token) {
+                                    return callback(null, t('text_user_err'), 0);
+                                }
+
                                 globals.login_user_id = result[0].id;
                                 Customer.details(result[0].id, async function (response, err) {
                                     if (response == null) {
@@ -2383,30 +2391,65 @@ var Customer = {
     },
 
     // Add Device Info
-    add_device_info: function (req, user_id, callback) {
-        con.query("DELETE FROM tbl_user_device WHERE user_id = '" + user_id + "'", function (err, result, fields) {
-            var token = randomhash.sha256();
-            var params = {
-                user_id: user_id,
-                user_type: 'Customer',
-                token: token,
-                device_type: (req.device_type) ? req.device_type : '',
-                device_token: (req.device_token) ? req.device_token : '',
-                os_version: (req.os_version) ? req.os_version : '',
-                device_name: (req.device_name) ? req.device_name : '',
-                api_version: "v1"
-            };
-            if (req.ip != undefined && req.ip != '') {
-                params.ip = req.ip;
+    add_device_info: async function (req, user_id, callback) {
+        let token;
+
+        try {
+            token = await randomHash.sha256("base64urlsafe");
+
+            if (typeof token !== 'string' || token.length === 0) {
+                throw new Error('Invalid generated session token');
             }
-            if (req.uuid != undefined && req.uuid != '') {
-                params.uuid = req.uuid;
+        } catch (error) {
+            console.error('Customer session token generation failed');
+            return callback(null);
+        }
+
+        con.query(
+            'DELETE FROM tbl_user_device WHERE user_id = ?',
+            [user_id],
+            function (err) {
+                if (err) {
+                    console.error('Customer device deletion failed:', err.code);
+                    return callback(null);
+                }
+
+                var params = {
+                    user_id: user_id,
+                    user_type: 'Customer',
+                    token: token,
+                    device_type: (req.device_type) ? req.device_type : '',
+                    device_token: (req.device_token) ? req.device_token : '',
+                    os_version: (req.os_version) ? req.os_version : '',
+                    device_name: (req.device_name) ? req.device_name : '',
+                    api_version: "v1"
+                };
+
+                if (req.ip != undefined && req.ip != '') {
+                    params.ip = req.ip;
+                }
+
+                if (req.uuid != undefined && req.uuid != '') {
+                    params.uuid = req.uuid;
+                }
+
+                con.query(
+                    'INSERT INTO tbl_user_device SET ?',
+                    params,
+                    function (err) {
+                        if (err) {
+                            console.error(
+                                'Customer device insertion failed:',
+                                err.code
+                            );
+                            return callback(null);
+                        }
+
+                        callback(token);
+                    }
+                );
             }
-            con.query('INSERT into tbl_user_device SET ? ', params, function (err, result, fields) {
-                // console.log(this.sql);
-                callback(token);
-            });
-        });
+        );
     },
 
     // add support_us
