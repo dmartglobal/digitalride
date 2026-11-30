@@ -535,13 +535,15 @@ router.post("/login",function(req,res){
             device_name:'required',
             ip:'',
         }
-        if(request.email !=''){
-            // rules.password= 'required';
-            rules.phone= 'required';
-            rules.country_code= 'required';
-        }
-        else{
-            rules.email= 'required';
+        const hasEmail =
+            typeof request.email === 'string' &&
+            request.email.trim() !== '';
+
+        if (hasEmail) {
+            rules.email = 'required';
+        } else {
+            rules.phone = 'required';
+            rules.country_code = 'required';
         }
         const messages = {
             'required': t('required'),

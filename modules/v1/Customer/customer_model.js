@@ -254,14 +254,22 @@ var Customer = {
     login: function (req, callback) {
         //console.log("The parameter are >> ", req);
         var response = {};
-        if (req.email != undefined && req.email != '') {
-            var where = " ( email = '" + req.email + "')";
-            g
+        const hasEmail =
+            typeof req.email === 'string' &&
+            req.email.trim() !== '';
+
+        let sql;
+        let params;
+
+        if (hasEmail) {
+            sql = "SELECT * FROM tbl_user WHERE user_type = ? AND email = ?";
+            params = ['Customer', req.email.trim()];
         } else {
-            var where = "user_type= 'Customer' AND country_code = '" + req.country_code + "' AND phone = '" + parseInt(req.phone) + "' AND status='Active'";
+            sql = "SELECT * FROM tbl_user WHERE user_type = ? AND country_code = ? AND phone = ?";
+            params = ['Customer', req.country_code, String(parseInt(req.phone))];
         }
 
-        con.query("SELECT * FROM tbl_user where " + where + " ", async function (err, result, fields) {
+        con.query(sql, params, async function (err, result, fields) {
             //console.log("Message: >> ", where);
             if (!err) {
                 if (result[0] != undefined) {
@@ -288,7 +296,7 @@ var Customer = {
                                             last_login: dateFormat('yyyy-mm-dd HH:MM:ss'),
                                             login: "Online"
                                         };
-                                        Customer.update_customer(globals.login_user_id, login_params);
+                                        Customer.update_customer(result[0].id, login_params);
                                         callback(response, msg, code);
                                     }
                                 });
