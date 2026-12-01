@@ -28,7 +28,7 @@ let Globals = {
 
     'key'               : process.env.KEY,
     'iv'                : process.env.IV,
-    'api_key'           :  process.env.API_KEY,
+    'api_key'           : process.env.API_KEY,
     'google_api_key'    : process.env.GOOGLE_API_KEY,
     'push_key'          : process.env.PUSH_KEY,
     'p8_name'           : process.env.P8_NAME,

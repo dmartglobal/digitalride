@@ -1,0 +1,316 @@
+{
+  "info": {
+    "name": "DigitalRide API",
+    "description": "Local legacy backend recovery collection. Select DigitalRide - Local environment. Configure local encryption credentials before sending requests. Use synthetic customer accounts only. Open Visualize to inspect decrypted responses. Not approved for production authentication.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const CryptoJS = require('crypto-js');",
+          "",
+          "function deriveKey(value) {",
+          "    return CryptoJS.enc.Utf8.parse(",
+          "        CryptoJS.SHA256(value).toString(CryptoJS.enc.Hex).substring(0, 32)",
+          "    );",
+          "}",
+          "",
+          "function encrypt(value, key, iv) {",
+          "    return CryptoJS.AES.encrypt(",
+          "        value,",
+          "        deriveKey(key),",
+          "        {",
+          "            iv: CryptoJS.enc.Utf8.parse(iv),",
+          "            mode: CryptoJS.mode.CBC,",
+          "            padding: CryptoJS.pad.Pkcs7",
+          "        }",
+          "    ).ciphertext.toString(CryptoJS.enc.Base64);",
+          "}",
+          "",
+          "function requireEnvironment(name) {",
+          "    const value = pm.environment.get(name);",
+          "",
+          "    if (typeof value !== 'string' || value.trim() === '') {",
+          "        throw new Error('Configure environment variable: ' + name);",
+          "    }",
+          "",
+          "    return value;",
+          "}",
+          "",
+          "try {",
+          "    const baseUrl = requireEnvironment('base_url');",
+          "",
+          "    if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1):\\d+\\/api\\/v1\\/?$/.test(baseUrl)) {",
+          "        throw new Error('This recovery collection is restricted to localhost.');",
+          "    }",
+          "",
+          "    const key = requireEnvironment('encryption_key');",
+          "    const iv = requireEnvironment('encryption_iv');",
+          "    const apiKey = requireEnvironment('api_key');",
+          "",
+          "    if (!/^[\\x00-\\x7F]{16}$/.test(iv)) {",
+          "        throw new Error('Encryption IV must contain exactly 16 ASCII bytes.');",
+          "    }",
+          "",
+          "    const fixture = encrypt(",
+          "        'digitalride-test-api-key',",
+          "        'digitalride-recovery-test-key',",
+          "        '1234567890abcdef'",
+          "    );",
+          "",
+          "    if (fixture !== 'u4/FKfethRMO9PNOpP1siIG+QWXyszwlhyh26KHDlKM=') {",
+          "        throw new Error('Legacy encryption compatibility check failed.');",
+          "    }",
+          "",
+          "    const rawBody = pm.variables.replaceIn(pm.request.body.raw);",
+          "    const payload = JSON.parse(rawBody);",
+          "",
+          "    for (const [name, value] of Object.entries(payload)) {",
+          "        if (typeof value === 'string' &&",
+          "            (value.trim() === '' || /\\{\\{[^}]+\\}\\}/.test(value))) {",
+          "            throw new Error('Missing request value: ' + name);",
+          "        }",
+          "    }",
+          "",
+          "    if (payload.email && !payload.email.endsWith('.test')) {",
+          "        throw new Error('Use a synthetic .test email address.');",
+          "    }",
+          "",
+          "    pm.request.headers.upsert({",
+          "        key: 'Content-Type',",
+          "        value: 'text/plain'",
+          "    });",
+          "",
+          "    pm.request.headers.upsert({",
+          "        key: 'api-key',",
+          "        value: encrypt(apiKey, key, iv)",
+          "    });",
+          "",
+          "    pm.request.headers.upsert({",
+          "        key: 'Accept-Language',",
+          "        value: 'en'",
+          "    });",
+          "",
+          "    pm.request.body.update(",
+          "        encrypt(JSON.stringify(payload), key, iv)",
+          "    );",
+          "",
+          "} catch (error) {",
+          "    console.error('DigitalRide request preparation failed:', error.message);",
+          "    pm.execution.skipRequest();",
+          "    throw error;",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const CryptoJS = require('crypto-js');",
+          "",
+          "const key = CryptoJS.enc.Utf8.parse(",
+          "    CryptoJS.SHA256(",
+          "        pm.environment.get('encryption_key')",
+          "    ).toString(CryptoJS.enc.Hex).substring(0, 32)",
+          ");",
+          "",
+          "const iv = CryptoJS.enc.Utf8.parse(",
+          "    pm.environment.get('encryption_iv')",
+          ");",
+          "",
+          "pm.test('HTTP status is 200', function () {",
+          "    pm.response.to.have.status(200);",
+          "});",
+          "",
+          "const encrypted = pm.response.json();",
+          "",
+          "if (typeof encrypted !== 'string') {",
+          "    throw new Error('Expected an encrypted JSON string response.');",
+          "}",
+          "",
+          "const decrypted = CryptoJS.AES.decrypt(",
+          "    encrypted,",
+          "    key,",
+          "    {",
+          "        iv: iv,",
+          "        mode: CryptoJS.mode.CBC,",
+          "        padding: CryptoJS.pad.Pkcs7",
+          "    }",
+          ").toString(CryptoJS.enc.Utf8);",
+          "",
+          "const response = JSON.parse(decrypted);",
+          "",
+          "pm.test('Response decrypted successfully', function () {",
+          "    pm.expect(response).to.be.an('object');",
+          "    pm.expect(response).to.have.property('code');",
+          "    pm.expect(response).to.have.property('message');",
+          "});",
+          "",
+          "pm.test('Business operation successful', function () {",
+          "    pm.expect(String(response.code)).to.eql('1');",
+          "});",
+          "",
+          "if (pm.response.code === 200 && String(response.code) === '1') {",
+          "    pm.test('Customer identity and session returned', function () {",
+          "        pm.expect(response.data).to.be.an('object');",
+          "        pm.expect(response.data.id).to.exist;",
+          "        pm.expect(response.data.token).to.be.a('string').and.not.empty;",
+          "    });",
+          "",
+          "    if (response.data &&",
+          "        response.data.id != null &&",
+          "        typeof response.data.token === 'string' &&",
+          "        response.data.token.length > 0) {",
+          "",
+          "        pm.environment.set('customer_id', String(response.data.id));",
+          "        pm.environment.set('customer_token', response.data.token);",
+          "    }",
+          "}",
+          "",
+          "const display = JSON.parse(JSON.stringify(response));",
+          "",
+          "if (display.data && typeof display.data === 'object') {",
+          "    for (const field of ['password', 'token', 'device_token']) {",
+          "        if (field in display.data) {",
+          "            display.data[field] = '[REDACTED]';",
+          "        }",
+          "    }",
+          "}",
+          "",
+          "pm.visualizer.set(",
+          "    `<style>",
+          "        body {",
+          "            font-family: Arial, sans-serif;",
+          "            padding: 20px;",
+          "        }",
+          "        h2 {",
+          "            color: #167d69;",
+          "        }",
+          "        pre {",
+          "            background: #f3f4f6;",
+          "            padding: 18px;",
+          "            border-radius: 8px;",
+          "            white-space: pre-wrap;",
+          "            overflow-wrap: anywhere;",
+          "        }",
+          "    </style>",
+          "    <h2>DigitalRide - Decrypted Response</h2>",
+          "    <p>HTTP Status: {{status}}</p>",
+          "    <p>Business Code: {{code}}</p>",
+          "    <pre>{{response}}</pre>`,",
+          "    {",
+          "        status: pm.response.code,",
+          "        code: String(response.code),",
+          "        response: JSON.stringify(display, null, 2)",
+          "    }",
+          ");"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Customer Authentication",
+      "item": [
+        {
+          "name": "01 - Register Customer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain",
+                "type": "text"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"{{customer_name}}\",\n    \"email\": \"{{customer_email}}\",\n    \"country_code\": \"{{customer_country_code}}\",\n    \"phone\": \"{{customer_phone}}\",\n    \"device_type\": \"{{device_type}}\",\n    \"device_token\": \"{{device_token}}\",\n    \"device_name\": \"{{device_name}}\",\n    \"os_version\": \"{{os_version}}\",\n    \"uuid\": \"{{device_uuid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{base_url}}/customer/signup",
+            "description": "Register a new synthetic customer. Use a unique test email and phone number."
+          },
+          "response": []
+        },
+        {
+          "name": "02 - Login with Phone",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain",
+                "type": "text"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"country_code\": \"{{customer_country_code}}\",\n    \"phone\": \"{{customer_phone}}\",\n    \"device_type\": \"{{device_type}}\",\n    \"device_token\": \"{{device_token}}\",\n    \"device_name\": \"{{device_name}}\",\n    \"os_version\": \"{{os_version}}\",\n    \"uuid\": \"{{device_uuid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{base_url}}/customer/login",
+            "description": "Login using the registered synthetic customer phone."
+          },
+          "response": []
+        },
+        {
+          "name": "03 - Login with Email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain",
+                "type": "text"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"email\": \"{{customer_email}}\",\n    \"device_type\": \"{{device_type}}\",\n    \"device_token\": \"{{device_token}}\",\n    \"device_name\": \"{{device_name}}\",\n    \"os_version\": \"{{os_version}}\",\n    \"uuid\": \"{{device_uuid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{base_url}}/customer/login",
+            "description": "Login using the registered synthetic customer email."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
