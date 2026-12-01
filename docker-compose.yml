@@ -3,6 +3,11 @@ services:
     image: mysql:8.0
     container_name: digitalride_mysql
     restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MYSQL_HOST_PORT:-3307}:3306"
+    networks:
+      - default
+      - developer_access
     environment:
       MYSQL_DATABASE: digitalridemain
       MYSQL_USER: digitalride
