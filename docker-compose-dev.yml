@@ -1,0 +1,82 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: digitalride_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: digitalridemain
+      MYSQL_USER: digitalride
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Required}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Required}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./docker/mysql/custom.cnf:/etc/mysql/conf.d/custom.cnf:ro
+      - ./docker/mysql/bootstrap:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_ROOT_PASSWORD\" mysql -uroot -h localhost -Nse 'SELECT 1' >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: digitalride_redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: digitalride_api
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      PORT: ${PORT:-7071}
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_USER: digitalride
+      DB_PASSWORD: ${MYSQL_PASSWORD:?Required}
+      DB_NAME: digitalridemain
+      ENABLE_SCHEDULED_JOBS: "false"
+      REDIS_CONNECTION_URL: redis://redis:6379
+      BASE_URL: "http://localhost:${PORT:-7071}/"
+
+  
+  gateway:
+    build:
+      context: .
+      dockerfile: docker/nginx/Dockerfile
+    image: digitalride-gateway:local
+    container_name: digitalride_gateway
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:${PORT:-7071}:80"
+    networks:
+      - default
+      - developer_access
+volumes:
+  mysql_data:
+  redis_data:
+
+networks:
+  default:
+    internal: true
+
+  developer_access:
+    driver: bridge
