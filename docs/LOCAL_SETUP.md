@@ -38,8 +38,24 @@ Do not overwrite an existing .env without reviewing its configuration.
 
 ## 3. Build and start
 
+Linux, macOS, WSL2:
+
 docker compose up -d --build
 docker compose ps
+
+Docker Desktop on Windows:
+
+docker compose -f docker-compose-dev.yml up -d --build
+docker compose -f docker-compose-dev.yml ps
+
+The Windows file uses no host bind mounts. Docker Desktop can mount host
+files (notably from non-system drives such as F:) as empty directories,
+which silently drops the MySQL config and stops the Nginx gateway.
+
+MySQL config, bootstrap SQL and Nginx config are built into local images
+(docker/mysql/Dockerfile, docker/nginx/Dockerfile). On Windows the API
+code is too. Rebuild with --build after changing any of them; a restart
+alone does not pick up changes.
 
 ## 4. API documentation
 
@@ -62,19 +78,24 @@ Fresh MySQL volumes automatically execute:
 docker/mysql/bootstrap/01-recovery-schema.sql
 docker/mysql/bootstrap/02-development-seed.sql
 
-The recovery baseline includes both previous schema migrations:
+The recovery baseline includes all schema migrations:
 
 - Migration 001: API version column corrections.
 - Migration 002: tbl_user.city_id restoration.
+- Migration 003: 35 tables used by the code but absent from digitalridemain.sql.
+- Migration 004: missing columns and ENUM values on existing tables.
 
 Do not apply these migrations again to a fresh bootstrap database.
 
-Existing MySQL volumes are not automatically migrated.
+Existing MySQL volumes are not automatically migrated. A volume created
+before migrations 003/004 holds the earlier, incomplete table guesses:
+recreate it (after approval, see section 7) or migrate it by hand.
 
-The verified fresh database contains:
+The fresh database contains:
 
 - 87 base tables
-- 1 view
+- No views
+- No stored procedures (see CLAUDE.md, "Missing stored procedures")
 - 1 API version record
 - 1 service city
 - 26 vehicle records
@@ -87,7 +108,14 @@ The verified fresh database contains:
 - Redis 7
 - Nginx gateway
 
-Only the Nginx gateway publishes a localhost port.
+Published localhost ports:
+
+- 127.0.0.1:7071 Nginx gateway (API)
+- 127.0.0.1:3307 MySQL (developer access)
+
+Inside the Docker network the API is api:7071 and the gateway is
+gateway:80. When running npm start on the host instead of Docker, set
+DB_HOST=127.0.0.1 and DB_PORT=3307 in .env.
 
 ## 7. Useful commands
 
@@ -100,7 +128,23 @@ docker compose down
 Do not execute docker compose down -v against an existing
 database unless intentional data deletion is approved.
 
-## 8. Known limitations
+## 8. Troubleshooting
+
+API returns "Error occured, try after some time." and logs
+ER_NOT_SUPPORTED_AUTH_MODE: the database user was created while
+custom.cnf was not loaded, so it uses caching_sha2_password, which the
+legacy mysql driver cannot use. Check, then fix without deleting data:
+
+docker compose exec mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -e "SELECT user, plugin FROM mysql.user; SELECT @@GLOBAL.sql_mode;"'
+docker compose exec mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -e "ALTER USER '"'"'digitalride'"'"'@'"'"'%'"'"' IDENTIFIED WITH mysql_native_password BY '"'"'$MYSQL_PASSWORD'"'"';"'
+
+sql_mode must not contain STRICT_TRANS_TABLES; if it does, custom.cnf
+was not loaded: rebuild the mysql image.
+
+Gateway stays in "Created" with "not a directory" errors: a host file
+mount failed. Use docker-compose-dev.yml on Windows.
+
+## 9. Known limitations
 
 - This is an isolated developer recovery environment.
 - Customer login integration verification is pending.
@@ -112,7 +156,7 @@ database unless intentional data deletion is approved.
 - Legacy authentication and dependency security issues remain.
 - Public deployment and real financial operations are not approved.
 
-## 9. Recovery scope
+## 10. Recovery scope
 
 Restore and validate the existing application incrementally.
 Do not introduce unnecessary dependency upgrades, architecture
