@@ -56,6 +56,12 @@ Configure the following local environment values:
 Use plaintext configuration values. The collection handles
 legacy encryption automatically.
 
+Paste only the part after `=`. For the `.env` line
+`API_KEY=abc123`, set `api_key` to `abc123`, not
+`API_KEY=abc123`. Do not add quotes or spaces. The collection
+refuses to send a request when a value looks like a whole
+`.env` line.
+
 Do not share populated credentials or session tokens.
 
 ## Customer Authentication
@@ -121,6 +127,7 @@ If the gateway returns HTTP 502 after API recreation:
 ### HTTP 401 Unauthorized
 
 - Confirm the correct Postman environment is selected.
+- Confirm api_key holds only the value, not `API_KEY=value`.
 - Confirm api_key matches the effective backend API_KEY.
 - Confirm encryption_key and encryption_iv are correct.
 - Recreate the API container after changing .env.
