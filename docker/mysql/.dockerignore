@@ -1,0 +1,9 @@
+# Exclude everything by default.
+**
+
+# Allow only required MySQL image inputs.
+!Dockerfile
+!custom.cnf
+!bootstrap/
+!bootstrap/01-recovery-schema.sql
+!bootstrap/02-development-seed.sql
