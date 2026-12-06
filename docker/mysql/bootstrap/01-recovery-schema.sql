@@ -64,34 +64,6 @@ CREATE TABLE `tbl_admin` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1;
 /*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `tbl_api_version`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tbl_api_version` (
-  `id` int NOT NULL AUTO_INCREMENT,
-  `customer_play_store` varchar(20) DEFAULT '1.0.0',
-  `driver_play_store` varchar(20) DEFAULT '1.0.0',
-  `ios_customer` varchar(20) DEFAULT '1.0.0',
-  `ios_driver` varchar(20) DEFAULT '1.0.0',
-  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `tbl_app_notifications`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tbl_app_notifications` (
-  `id` int NOT NULL AUTO_INCREMENT,
-  `title` varchar(255) DEFAULT NULL,
-  `content` text,
-  `image_url` varchar(255) DEFAULT NULL,
-  `user_type` varchar(100) DEFAULT 'android_customer,android_driver,ios_customer,ios_driver',
-  `type` enum('notification','advert') DEFAULT 'notification',
-  `status` enum('active','inactive') DEFAULT 'active',
-  `insert_date` datetime DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `tbl_bankinfo`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
@@ -289,40 +261,6 @@ CREATE TABLE `tbl_bus_station` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
 /*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `tbl_campaign_daily_driver_data`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tbl_campaign_daily_driver_data` (
-  `id` bigint NOT NULL AUTO_INCREMENT,
-  `campaign_id` int DEFAULT NULL,
-  `driver_id` int NOT NULL,
-  `calc_date` date NOT NULL,
-  `login_logout_data` text,
-  `confirmed_ride` int DEFAULT '0',
-  `cancelled_ride` int DEFAULT '0',
-  `autoreject_ride` int DEFAULT '0',
-  `reject_ride` int DEFAULT '0',
-  `tentetive_minutes` int DEFAULT '0',
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `tbl_campaign_total_driver_data`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tbl_campaign_total_driver_data` (
-  `id` bigint NOT NULL AUTO_INCREMENT,
-  `campaign_id` int DEFAULT NULL,
-  `driver_id` int NOT NULL,
-  `total_login_logout_data` longtext,
-  `total_confirmed_ride` int DEFAULT '0',
-  `total_cancelled_ride` int DEFAULT '0',
-  `total_auto_rejected_ride` int DEFAULT '0',
-  `total_rejected_ride` int DEFAULT '0',
-  `total_tentetive_minutes` int DEFAULT '0',
-  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `tbl_cardinfo`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
@@ -339,58 +277,6 @@ CREATE TABLE `tbl_cardinfo` (
   `insertdate` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `tbl_chat`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tbl_chat` (
-  `id` bigint NOT NULL AUTO_INCREMENT,
-  `ride_id` int NOT NULL,
-  `sender_id` int DEFAULT NULL,
-  `receiver_id` int DEFAULT NULL,
-  `sender_type` varchar(30) DEFAULT NULL,
-  `message` text,
-  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `tbl_city`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tbl_city` (
-  `id` int NOT NULL AUTO_INCREMENT,
-  `name` varchar(100) NOT NULL,
-  `name_bn` varchar(150) DEFAULT NULL,
-  `status` enum('Active','Inactive') DEFAULT 'Active',
-  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `tbl_city_wise_fare`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tbl_city_wise_fare` (
-  `id` int NOT NULL AUTO_INCREMENT,
-  `city_id` int NOT NULL,
-  `vehicle_id` int NOT NULL,
-  `base_fare` decimal(10,2) DEFAULT '0.00',
-  `per_km_fare` decimal(10,2) DEFAULT '0.00',
-  `per_min_fare` decimal(10,2) DEFAULT '0.00',
-  `min_fare` decimal(10,2) DEFAULT '0.00',
-  `status` enum('Active','Inactive') DEFAULT 'Active',
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `tbl_city_wise_vehicle`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tbl_city_wise_vehicle` (
-  `id` int NOT NULL AUTO_INCREMENT,
-  `city_id` int NOT NULL,
-  `vehicle_id` int NOT NULL,
-  `status` enum('Active','Inactive') DEFAULT 'Active',
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `tbl_cms_pages`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -427,45 +313,6 @@ CREATE TABLE `tbl_company_details` (
   `insertdate` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `tbl_complain`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tbl_complain` (
-  `id` int NOT NULL AUTO_INCREMENT,
-  `user_id` int DEFAULT NULL,
-  `ride_id` int DEFAULT NULL,
-  `category_id` int DEFAULT NULL,
-  `description` text,
-  `status` varchar(50) DEFAULT 'Pending',
-  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `tbl_complain_categor`;
-/*!50001 DROP VIEW IF EXISTS `tbl_complain_categor`*/;
-SET @saved_cs_client     = @@character_set_client;
-/*!50503 SET character_set_client = utf8mb4 */;
-/*!50001 CREATE VIEW `tbl_complain_categor` AS SELECT
- 1 AS `id`,
- 1 AS `category_name`,
- 1 AS `category_name_bn`,
- 1 AS `customer`,
- 1 AS `driver`,
- 1 AS `isActive`*/;
-SET character_set_client = @saved_cs_client;
-DROP TABLE IF EXISTS `tbl_complain_category`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tbl_complain_category` (
-  `id` int NOT NULL AUTO_INCREMENT,
-  `category_name` varchar(150) DEFAULT NULL,
-  `category_name_bn` varchar(200) DEFAULT NULL,
-  `customer` enum('yes','no') DEFAULT 'yes',
-  `driver` enum('yes','no') DEFAULT 'yes',
-  `isActive` enum('Active','Inactive') DEFAULT 'Active',
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `tbl_contactus`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -519,21 +366,6 @@ CREATE TABLE `tbl_customer_address` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
 /*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `tbl_driver_commission`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tbl_driver_commission` (
-  `id` int NOT NULL AUTO_INCREMENT,
-  `parent_id` int DEFAULT '0',
-  `start_time` time DEFAULT '00:00:00',
-  `end_time` time DEFAULT '23:59:59',
-  `driver_percent` decimal(5,2) DEFAULT '80.00',
-  `owner_percent` decimal(5,2) DEFAULT '20.00',
-  `version` int DEFAULT '1',
-  `status` enum('enable','disable') DEFAULT 'enable',
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `tbl_driver_details`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
@@ -582,62 +414,6 @@ CREATE TABLE `tbl_driver_document` (
   `insertdate` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `tbl_driver_prefered_location`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tbl_driver_prefered_location` (
-  `id` int NOT NULL AUTO_INCREMENT,
-  `driver_id` int NOT NULL,
-  `address` varchar(255) DEFAULT NULL,
-  `latitude` varchar(50) DEFAULT NULL,
-  `longitude` varchar(50) DEFAULT NULL,
-  `application_date` date DEFAULT NULL,
-  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `tbl_driver_service_login`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tbl_driver_service_login` (
-  `id` bigint NOT NULL AUTO_INCREMENT,
-  `driver_id` int NOT NULL,
-  `login_time` datetime DEFAULT NULL,
-  `logout_time` datetime DEFAULT NULL,
-  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `tbl_driver_settlement_amount`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tbl_driver_settlement_amount` (
-  `id` int NOT NULL AUTO_INCREMENT,
-  `driver_id` int NOT NULL,
-  `current_adjust_amount` decimal(10,2) DEFAULT '0.00',
-  `last_adjust_amount` decimal(10,2) DEFAULT '0.00',
-  `total_due` decimal(10,2) DEFAULT '0.00',
-  `total_paid` decimal(10,2) DEFAULT '0.00',
-  `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `driver_id` (`driver_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `tbl_driver_transaction`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tbl_driver_transaction` (
-  `id` bigint NOT NULL AUTO_INCREMENT,
-  `driver_id` int NOT NULL,
-  `ride_id` int DEFAULT NULL,
-  `amount` decimal(10,2) DEFAULT '0.00',
-  `transaction_type` varchar(50) DEFAULT NULL,
-  `payment_method` varchar(50) DEFAULT NULL,
-  `reference_no` varchar(100) DEFAULT NULL,
-  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `tbl_driver_vehicle`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -692,20 +468,6 @@ CREATE TABLE `tbl_fare_with_time` (
   PRIMARY KEY (`id`),
   KEY `vehicle_id` (`vehicle_id`),
   CONSTRAINT `tbl_fare_with_time_ibfk_1` FOREIGN KEY (`vehicle_id`) REFERENCES `tbl_vehicle` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `tbl_feedback`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tbl_feedback` (
-  `id` int NOT NULL AUTO_INCREMENT,
-  `user_id` int DEFAULT NULL,
-  `driver_id` int DEFAULT NULL,
-  `ride_id` int DEFAULT NULL,
-  `rating` decimal(3,2) DEFAULT '5.00',
-  `comment` text,
-  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `tbl_fleet_account`;
@@ -848,139 +610,6 @@ CREATE TABLE `tbl_notification` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
 /*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `tbl_parcel_business_bulk_upload`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tbl_parcel_business_bulk_upload` (
-  `id` int NOT NULL AUTO_INCREMENT,
-  `user_id` int DEFAULT NULL,
-  `business_info_id` int DEFAULT NULL,
-  `file_name` varchar(255) DEFAULT NULL,
-  `total_records` int DEFAULT '0',
-  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `tbl_parcel_business_discount`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tbl_parcel_business_discount` (
-  `id` int NOT NULL AUTO_INCREMENT,
-  `business_info_id` int NOT NULL,
-  `discount_percent` decimal(5,2) DEFAULT '0.00',
-  `discount_amount` decimal(10,2) DEFAULT '0.00',
-  `status` enum('Active','Inactive') DEFAULT 'Active',
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `tbl_parcel_business_info`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tbl_parcel_business_info` (
-  `id` int NOT NULL AUTO_INCREMENT,
-  `user_id` int NOT NULL,
-  `business_name` varchar(200) DEFAULT NULL,
-  `business_address` text,
-  `b_latitude` varchar(50) DEFAULT NULL,
-  `b_longitude` varchar(50) DEFAULT NULL,
-  `b_phone` varchar(30) DEFAULT NULL,
-  `b_type` varchar(50) DEFAULT NULL,
-  `fix_price` decimal(10,2) DEFAULT '0.00',
-  `STATUS` enum('Active','Inactive') DEFAULT 'Active',
-  `is_approved` enum('yes','no') DEFAULT 'yes',
-  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `tbl_parcel_business_outlet`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tbl_parcel_business_outlet` (
-  `id` int NOT NULL AUTO_INCREMENT,
-  `business_info_id` int DEFAULT NULL,
-  `user_id` int DEFAULT NULL,
-  `outlet_name` varchar(200) DEFAULT NULL,
-  `address` text,
-  `latitude` varchar(50) DEFAULT NULL,
-  `longitude` varchar(50) DEFAULT NULL,
-  `phone` varchar(30) DEFAULT NULL,
-  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `tbl_parcel_delivery`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tbl_parcel_delivery` (
-  `id` int NOT NULL AUTO_INCREMENT,
-  `parcel_id` varchar(100) DEFAULT NULL,
-  `customer_order_no` varchar(100) DEFAULT NULL,
-  `user_id` int DEFAULT NULL,
-  `business_info_id` int DEFAULT NULL,
-  `assign_driver_id` int DEFAULT NULL,
-  `customer_country_code` varchar(10) DEFAULT '+880',
-  `customer_phone` varchar(30) DEFAULT NULL,
-  `otp_code` varchar(10) DEFAULT NULL,
-  `item_price` decimal(10,2) DEFAULT '0.00',
-  `is_item_price_paid` enum('yes','no') DEFAULT 'no',
-  `delivery_charge` decimal(10,2) DEFAULT '0.00',
-  `owner_percent` decimal(5,2) DEFAULT '20.00',
-  `driver_percent` decimal(5,2) DEFAULT '80.00',
-  `status` varchar(50) DEFAULT 'pending',
-  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `tbl_parcel_driver_disburse`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tbl_parcel_driver_disburse` (
-  `id` int NOT NULL AUTO_INCREMENT,
-  `driver_id` int NOT NULL,
-  `total_item_delivered` int DEFAULT '0',
-  `total_amount_receivable` decimal(10,2) DEFAULT '0.00',
-  `operation_date` date DEFAULT NULL,
-  `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `tbl_parcel_n_route`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tbl_parcel_n_route` (
-  `id` int NOT NULL AUTO_INCREMENT,
-  `parcel_id` int NOT NULL,
-  `address` text,
-  `latitude` varchar(50) DEFAULT NULL,
-  `longitude` varchar(50) DEFAULT NULL,
-  `status` varchar(50) DEFAULT 'pending',
-  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `tbl_parcel_tracker`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tbl_parcel_tracker` (
-  `id` bigint NOT NULL AUTO_INCREMENT,
-  `parcel_id` int NOT NULL,
-  `event_name` varchar(150) DEFAULT NULL,
-  `event_note` text,
-  `event_time` datetime DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `tbl_price_zone_basis`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tbl_price_zone_basis` (
-  `id` int NOT NULL AUTO_INCREMENT,
-  `zone_id` int DEFAULT NULL,
-  `sub_zone_id` int NOT NULL,
-  `price_ratio` decimal(5,2) DEFAULT '1.00',
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `tbl_promocode`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
@@ -1029,18 +658,6 @@ CREATE TABLE `tbl_promocode_type` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
 /*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `tbl_promotions`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tbl_promotions` (
-  `id` int NOT NULL AUTO_INCREMENT,
-  `image_path` varchar(255) DEFAULT NULL,
-  `version` int DEFAULT '1',
-  `is_active` enum('yes','no') DEFAULT 'yes',
-  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `tbl_rate_review`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
@@ -1055,19 +672,6 @@ CREATE TABLE `tbl_rate_review` (
   `insertdate` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `tbl_referral_bonus`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tbl_referral_bonus` (
-  `id` int NOT NULL AUTO_INCREMENT,
-  `user_id` int DEFAULT NULL,
-  `referred_by` int DEFAULT NULL,
-  `bonus_amount` decimal(10,2) DEFAULT '0.00',
-  `status` varchar(50) DEFAULT 'active',
-  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `tbl_referral_use`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -1187,33 +791,6 @@ CREATE TABLE `tbl_ride_queue` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
 /*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `tbl_ride_target`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tbl_ride_target` (
-  `id` int NOT NULL AUTO_INCREMENT,
-  `driver_id` int NOT NULL,
-  `target_rides` int DEFAULT '0',
-  `target_amount` decimal(10,2) DEFAULT '0.00',
-  `bonus_amount` decimal(10,2) DEFAULT '0.00',
-  `start_date` datetime DEFAULT NULL,
-  `end_date` datetime DEFAULT NULL,
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `tbl_ride_target_achivement`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tbl_ride_target_achivement` (
-  `id` int NOT NULL AUTO_INCREMENT,
-  `target_id` int DEFAULT NULL,
-  `driver_id` int NOT NULL,
-  `achive_no_of_ride` int DEFAULT '0',
-  `achive_ride_amount` decimal(10,2) DEFAULT '0.00',
-  `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `tbl_settings`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
@@ -1273,33 +850,6 @@ CREATE TABLE `tbl_sos_request` (
   `driver_id` bigint DEFAULT NULL,
   `ride_id` bigint DEFAULT NULL,
   `insertdate` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `tbl_static_otp`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tbl_static_otp` (
-  `id` int NOT NULL AUTO_INCREMENT,
-  `country_code` varchar(10) DEFAULT '+880',
-  `phone` varchar(20) NOT NULL,
-  `user_type` varchar(30) DEFAULT NULL,
-  `otp` varchar(10) DEFAULT '1234',
-  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `tbl_system_logs`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tbl_system_logs` (
-  `id` bigint NOT NULL AUTO_INCREMENT,
-  `user_id` int DEFAULT NULL,
-  `driver_id` int DEFAULT NULL,
-  `ride_id` int DEFAULT NULL,
-  `action` varchar(255) DEFAULT NULL,
-  `details` text,
-  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `tbl_usedpromocode`;
@@ -1420,28 +970,6 @@ CREATE TABLE `tbl_vehicle_assign_to` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `tbl_vehicle_manufacture`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tbl_vehicle_manufacture` (
-  `id` int NOT NULL AUTO_INCREMENT,
-  `vehicle_category_id` int DEFAULT NULL,
-  `name` varchar(100) NOT NULL,
-  `status` enum('Active','Inactive') DEFAULT 'Active',
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `tbl_vehicle_model`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tbl_vehicle_model` (
-  `id` int NOT NULL AUTO_INCREMENT,
-  `manufacture_id` int NOT NULL,
-  `name` varchar(100) NOT NULL,
-  `status` enum('Active','Inactive') DEFAULT 'Active',
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `tbl_vehicle_owner`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
@@ -1479,46 +1007,731 @@ CREATE TABLE `tbl_wallet` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
 /*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `tbl_withdraw_request`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tbl_withdraw_request` (
+
+-- =================================================================
+-- Migrations 003 and 004 (database/migrations/), applied for a fresh
+-- Docker database. Keep in sync with those files.
+-- =================================================================
+
+-- Migration: 003
+-- Task: REC-DB-004
+-- Purpose: Create the 35 tables the API code uses that are absent
+-- from the digitalridemain.sql recovery dump.
+--
+-- Every column below is taken from what the code reads or writes
+-- (SQL text, `SET ?` parameter objects and result-row access in
+-- config/, modules/ and helper/). Columns marked "inferred" are not
+-- referenced by name in this repository (the table is only read with
+-- SELECT * or is written by the admin panel); they are kept so the
+-- table is usable and should be verified against production.
+--
+-- All non-key columns are NULL-able or have defaults because the code
+-- frequently omits fields on INSERT.
+--
+-- Safe to re-run: every statement uses CREATE TABLE IF NOT EXISTS.
+-- Run against a database restored from digitalridemain.sql.
+
+SET NAMES utf8mb4;
+
+-- ---------------------------------------------------------------
+-- App configuration
+-- ---------------------------------------------------------------
+
+-- config/common.js api_version(): SELECT customer_play_store|driver_play_store
+CREATE TABLE IF NOT EXISTS `tbl_api_version` (
   `id` int NOT NULL AUTO_INCREMENT,
-  `driver_id` int NOT NULL,
-  `amount` decimal(10,2) NOT NULL,
-  `payment_method` varchar(50) DEFAULT NULL,
-  `account_number` varchar(100) DEFAULT NULL,
-  `status` enum('Pending','Approved','Rejected') DEFAULT 'Pending',
-  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
+  `customer_play_store` varchar(20) DEFAULT '1.0.0',
+  `driver_play_store` varchar(20) DEFAULT '1.0.0',
+  `ios_customer` varchar(20) DEFAULT '1.0.0',   -- inferred
+  `ios_driver` varchar(20) DEFAULT '1.0.0',     -- inferred
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `tbl_zones_sub`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tbl_zones_sub` (
+
+-- Caching_service/service.js: FIND_IN_SET('<device>', user_type), type, status
+CREATE TABLE IF NOT EXISTS `tbl_app_notifications` (
   `id` int NOT NULL AUTO_INCREMENT,
-  `zone_id` int DEFAULT NULL,
+  `title` varchar(255) DEFAULT NULL,
+  `content` text,
+  `image_url` varchar(255) DEFAULT NULL,
+  `user_type` varchar(100) DEFAULT 'android_customer,android_driver,ios_customer,ios_driver',
+  `type` enum('notification','advert') DEFAULT 'notification',
+  `status` enum('active','inactive') DEFAULT 'active',
+  `insert_date` datetime DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Caching_service/service.js, Customer/customer_model.js: home page banners
+CREATE TABLE IF NOT EXISTS `tbl_promotions` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `image_path` varchar(255) DEFAULT NULL,
+  `version` int DEFAULT '1',
+  `is_active` enum('yes','no') DEFAULT 'yes',
+  `insertdate` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- config/common.js get_static_otp(): test/demo phone numbers
+CREATE TABLE IF NOT EXISTS `tbl_static_otp` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `country_code` varchar(8) DEFAULT '+880',
+  `phone` varchar(16) NOT NULL,
+  `user_type` varchar(16) DEFAULT NULL,
+  `otp` varchar(8) DEFAULT NULL,                -- inferred
+  `insertdate` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_static_otp_phone` (`country_code`,`phone`,`user_type`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Customer/customer_model.js fake-ride audit trail
+CREATE TABLE IF NOT EXISTS `tbl_system_logs` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `module` varchar(64) DEFAULT NULL,
+  `action` varchar(64) DEFAULT NULL,
+  `operation_id` bigint DEFAULT NULL,
+  `data` longtext,
+  `insert_by` bigint DEFAULT NULL,
+  `insert_by_email` varchar(128) DEFAULT NULL,
+  `insert_date` datetime DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- ---------------------------------------------------------------
+-- Cities, zones and fares
+-- ---------------------------------------------------------------
+
+-- config/common.js: SELECT id, name | name_bn FROM tbl_city WHERE status='Active'
+CREATE TABLE IF NOT EXISTS `tbl_city` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `name` varchar(100) NOT NULL,
+  `name_bn` varchar(150) DEFAULT NULL,
+  `status` enum('Active','Inactive') DEFAULT 'Active',
+  `insertdate` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Customer/customer_model.js get_fare_with_city(): fallback when
+-- tbl_fare_with_time has no row. Row is used like a fare row
+-- (base_fare, rate_per_km, rate_per_min, minimum_fare, surge, ...).
+CREATE TABLE IF NOT EXISTS `tbl_city_wise_fare` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `city_name` varchar(64) NOT NULL DEFAULT 'Dhaka',
+  `vehicle_id` bigint NOT NULL,
+  `base_fare` double(8,2) DEFAULT '0.00',
+  `rate_per_km` double(8,2) DEFAULT '0.00',
+  `rate_per_min` double(8,2) DEFAULT '0.00',
+  `minimum_fare` double(8,2) DEFAULT '0.00',
+  `cancellation` double(8,2) DEFAULT '0.00',
+  `cancel_time` int DEFAULT '0',
+  `surge` double(8,2) DEFAULT '0.00',
+  `status` enum('Active','Inactive') DEFAULT 'Active',
+  `insertdate` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_city_wise_fare_lookup` (`city_name`,`vehicle_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Customer/vehicle_fare_estimations.js, customer_model.js:
+-- tcwv.city_name / tcwv.city_name_bn / tcwv.intercity='yes'
+CREATE TABLE IF NOT EXISTS `tbl_city_wise_vehicle` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `city_name` varchar(64) DEFAULT NULL,
+  `city_name_bn` varchar(128) DEFAULT NULL,
+  `vehicle_id` bigint NOT NULL,
+  `intercity` enum('yes','no') DEFAULT 'no',
+  `status` enum('Active','Inactive') DEFAULT 'Active',  -- inferred
+  `insertdate` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_city_wise_vehicle_vehicle` (`vehicle_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Caching_service/service.js, customer_model.js: FIND_IN_SET(h3, h3_resolution_8)
+CREATE TABLE IF NOT EXISTS `tbl_zones_sub` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `zone_id` int DEFAULT NULL,                   -- inferred
   `name` varchar(150) DEFAULT NULL,
   `boundary` longtext,
   `h3_resolution_8` longtext,
+  `status` enum('Active','Inactive') DEFAULT 'Active',  -- inferred
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- price_ratio is a percentage (driver_model.js filters price_ratio >= 10.00)
+CREATE TABLE IF NOT EXISTS `tbl_price_zone_basis` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `zone_id` int DEFAULT NULL,
+  `sub_zone_id` int NOT NULL,
+  `price_ratio` double(8,2) DEFAULT '0.00',
+  PRIMARY KEY (`id`),
+  KEY `idx_price_zone_basis_sub_zone` (`sub_zone_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- parent_id = parent vehicle category; selected by time window and status
+CREATE TABLE IF NOT EXISTS `tbl_driver_commission` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `parent_id` bigint DEFAULT '0',
+  `start_time` time DEFAULT '00:00:00',
+  `end_time` time DEFAULT '23:59:59',
+  `driver_percent` double(5,2) DEFAULT '80.00',
+  `owner_percent` double(5,2) DEFAULT '20.00',
+  `version` int DEFAULT '1',
+  `status` enum('enable','disable') DEFAULT 'enable',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- config/common.js: vehicle manufacturer / model dropdowns
+CREATE TABLE IF NOT EXISTS `tbl_vehicle_manufacture` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `vehicle_category_id` bigint DEFAULT NULL,
+  `name` varchar(100) NOT NULL,
   `status` enum('Active','Inactive') DEFAULT 'Active',
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-/*!50001 DROP VIEW IF EXISTS `tbl_complain_categor`*/;
-/*!50001 SET @saved_cs_client          = @@character_set_client */;
-/*!50001 SET @saved_cs_results         = @@character_set_results */;
-/*!50001 SET @saved_col_connection     = @@collation_connection */;
-/*!50001 SET character_set_client      = utf8mb4 */;
-/*!50001 SET character_set_results     = utf8mb4 */;
-/*!50001 SET collation_connection      = utf8mb4_0900_ai_ci */;
-/*!50001 CREATE ALGORITHM=UNDEFINED */
-/*!50013 SQL SECURITY INVOKER */
-/*!50001 VIEW `tbl_complain_categor` AS select `tbl_complain_category`.`id` AS `id`,`tbl_complain_category`.`category_name` AS `category_name`,`tbl_complain_category`.`category_name_bn` AS `category_name_bn`,`tbl_complain_category`.`customer` AS `customer`,`tbl_complain_category`.`driver` AS `driver`,`tbl_complain_category`.`isActive` AS `isActive` from `tbl_complain_category` */;
-/*!50001 SET character_set_client      = @saved_cs_client */;
-/*!50001 SET character_set_results     = @saved_cs_results */;
-/*!50001 SET collation_connection      = @saved_col_connection */;
+
+CREATE TABLE IF NOT EXISTS `tbl_vehicle_model` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `manufacture_id` int NOT NULL,
+  `name` varchar(100) NOT NULL,
+  `status` enum('Active','Inactive') DEFAULT 'Active',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- ---------------------------------------------------------------
+-- Customer / driver interaction
+-- ---------------------------------------------------------------
+
+-- customer_model.js / driver_model.js send_message
+CREATE TABLE IF NOT EXISTS `tbl_chat` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `ride_id` bigint NOT NULL,
+  `sender_id` bigint DEFAULT NULL,
+  `sender_type` varchar(32) DEFAULT NULL,
+  `receiver_id` bigint DEFAULT NULL,
+  `receiver_type` varchar(32) DEFAULT NULL,
+  `message` text,
+  `imgUrl` varchar(255) DEFAULT NULL,
+  `insertdate` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_chat_ride` (`ride_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- customer_model.js add_complain
+CREATE TABLE IF NOT EXISTS `tbl_complain` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `customer_id` bigint DEFAULT NULL,
+  `driver_id` bigint DEFAULT NULL,
+  `ride_id` bigint DEFAULT NULL,
+  `category_id` int DEFAULT NULL,
+  `description` text,
+  `document` varchar(255) DEFAULT NULL,
+  `status` varchar(32) DEFAULT 'Pending',       -- inferred
+  `insertdate` datetime DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- customer_model.js: WHERE isActive='Active' AND is_driver|is_customer='yes'
+CREATE TABLE IF NOT EXISTS `tbl_complain_category` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `category_name` varchar(150) DEFAULT NULL,
+  `category_name_bn` varchar(200) DEFAULT NULL,
+  `is_customer` enum('yes','no') DEFAULT 'yes',
+  `is_driver` enum('yes','no') DEFAULT 'yes',
+  `isActive` enum('Active','Inactive') DEFAULT 'Active',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- customer_model.js add_feedback
+CREATE TABLE IF NOT EXISTS `tbl_feedback` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `user_id` bigint DEFAULT NULL,
+  `name` varchar(64) DEFAULT NULL,
+  `country_code` varchar(8) DEFAULT NULL,
+  `phone` varchar(16) DEFAULT NULL,
+  `email` varchar(128) DEFAULT NULL,
+  `message` text,
+  `insertdate` datetime DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- ---------------------------------------------------------------
+-- Driver operations, settlement and payouts
+-- ---------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS `tbl_driver_prefered_location` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `driver_id` bigint NOT NULL,
+  `address` text,
+  `latitude` varchar(16) DEFAULT NULL,
+  `longitude` varchar(16) DEFAULT NULL,
+  `application_date` date DEFAULT NULL,
+  `insert_time` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_driver_prefered_location` (`driver_id`,`application_date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- driver_model.js service on/off; Campaign/model.js login reports
+CREATE TABLE IF NOT EXISTS `tbl_driver_service_login` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `driver_id` bigint NOT NULL,
+  `login_time` datetime DEFAULT NULL,
+  `logout_time` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_driver_service_login_driver` (`driver_id`,`login_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- One row per driver; the code inserts only when no row exists.
+CREATE TABLE IF NOT EXISTS `tbl_driver_settlement_amount` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `driver_id` bigint NOT NULL,
+  `current_adjust_amount` double(10,2) DEFAULT '0.00',
+  `last_adjust_amount` double(10,2) DEFAULT '0.00',
+  `last_settlement_amount` double(10,2) DEFAULT '0.00',
+  `last_ride_adjust_date_time` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_driver_settlement_driver` (`driver_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Bkash_b2c/model.js allDriverTransaction(): SELECT * WHERE driver_id.
+-- Only driver_id is referenced; the remaining columns are inferred.
+CREATE TABLE IF NOT EXISTS `tbl_driver_transaction` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `driver_id` bigint NOT NULL,
+  `ride_id` bigint DEFAULT NULL,
+  `amount` double(10,2) DEFAULT '0.00',
+  `transaction_type` varchar(50) DEFAULT NULL,
+  `payment_method` varchar(50) DEFAULT NULL,
+  `reference_no` varchar(100) DEFAULT NULL,
+  `insertdate` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_driver_transaction_driver` (`driver_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- config/common.js add_withdraw_request
+CREATE TABLE IF NOT EXISTS `tbl_withdraw_request` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `user_id` bigint NOT NULL,
+  `amount` double(10,2) NOT NULL DEFAULT '0.00',
+  `payment_type` varchar(32) DEFAULT NULL,
+  `payment_account` varchar(64) DEFAULT NULL,
+  `status` enum('Pending','Approved','Rejected') DEFAULT 'Pending',  -- inferred
+  `insertdate` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- ---------------------------------------------------------------
+-- Campaigns, targets and referral bonuses
+-- ---------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS `tbl_campaign_daily_driver_data` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `campaign_id` int DEFAULT NULL,
+  `driver_id` bigint NOT NULL,
+  `calc_date` date NOT NULL,
+  `login_logout_data` text,
+  `confirmed_ride` int DEFAULT '0',
+  `cancelled_ride` int DEFAULT '0',
+  `number_of_request` int DEFAULT '0',
+  `autoreject_ride` int DEFAULT '0',
+  `reject_ride` int DEFAULT '0',
+  `number_of_occurence` int DEFAULT '0',
+  `tentetive_minutes` int DEFAULT '0',
+  PRIMARY KEY (`id`),
+  KEY `idx_campaign_daily_driver_date` (`driver_id`,`calc_date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS `tbl_campaign_total_driver_data` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `campaign_id` int DEFAULT NULL,
+  `driver_id` bigint NOT NULL,
+  `driver_name` varchar(64) DEFAULT NULL,
+  `vehicle_type` varchar(64) DEFAULT NULL,
+  `total_login_logout_data` longtext,
+  `total_confirmed_ride` int DEFAULT '0',
+  `total_cancelled_ride` int DEFAULT '0',
+  `total_auto_rejected_ride` int DEFAULT '0',
+  `total_rejected_ride` int DEFAULT '0',
+  `total_tentetive_hour` varchar(32) DEFAULT NULL,
+  `insertdate` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- customer_model.js reads start_date, end_date by driver_id. The target
+-- figures are inferred from the achievement table and the
+-- rideTargetBonusByUserId procedure outputs.
+CREATE TABLE IF NOT EXISTS `tbl_ride_target` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `driver_id` bigint NOT NULL,
+  `no_of_ride` int DEFAULT '0',                 -- inferred
+  `ride_amount` double(10,2) DEFAULT '0.00',    -- inferred
+  `promotion_value` double(10,2) DEFAULT '0.00',-- inferred
+  `start_date` datetime DEFAULT NULL,
+  `end_date` datetime DEFAULT NULL,
+  `status` varchar(16) DEFAULT 'Active',        -- inferred
+  `insertdate` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_ride_target_driver` (`driver_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS `tbl_ride_target_achivement` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `target_id` int DEFAULT NULL,
+  `driver_id` bigint NOT NULL,
+  `no_of_ride` int DEFAULT '0',
+  `ride_amount` double(10,2) DEFAULT '0.00',
+  `promotion_value` double(10,2) DEFAULT '0.00',
+  `achive_no_of_ride` int DEFAULT '0',
+  `achive_ride_amount` double(10,2) DEFAULT '0.00',
+  `status` varchar(16) DEFAULT 'Active',
+  `insertdate` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_ride_target_achivement` (`driver_id`,`target_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- config/common.js and Referrel_bonus/service.js. user_type/referrer_type
+-- are compared as 'Customer'/'Driver' (case-insensitive collation).
+-- referral_config holds a JSON array of bonus rules.
+CREATE TABLE IF NOT EXISTS `tbl_referral_bonus` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `user_type` varchar(16) DEFAULT NULL,
+  `referrer_type` varchar(16) DEFAULT NULL,
+  `vehicle_id` bigint DEFAULT NULL,
+  `amount` double(8,2) DEFAULT '0.00',
+  `max_no_of_referral` int DEFAULT '0',
+  `no_of_ride` int DEFAULT '0',
+  `ride_amount` double(10,2) DEFAULT '0.00',
+  `referral_user_percentage` double(5,2) DEFAULT '0.00',
+  `referred_user_percentage` double(5,2) DEFAULT '0.00',
+  `referral_config` text,
+  `status` enum('Active','Inactive') DEFAULT 'Active',
+  `insertdate` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- ---------------------------------------------------------------
+-- Corporate parcel
+-- ---------------------------------------------------------------
+
+-- Parcel/service.js. is_approved defaults to 'no': orders are only
+-- accepted once an admin approves the business.
+CREATE TABLE IF NOT EXISTS `tbl_parcel_business_info` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `user_id` bigint NOT NULL,
+  `business_name` varchar(200) DEFAULT NULL,
+  `business_address` text,
+  `b_latitude` varchar(16) DEFAULT NULL,
+  `b_longitude` varchar(16) DEFAULT NULL,
+  `b_phone_country_code` varchar(8) DEFAULT NULL,
+  `b_phone` varchar(16) DEFAULT NULL,
+  `b_type` varchar(50) DEFAULT NULL,
+  `email` varchar(128) DEFAULT NULL,
+  `fix_price` double(10,2) DEFAULT '0.00',
+  `status` enum('Active','Inactive') DEFAULT 'Active',
+  `is_approved` enum('yes','no') DEFAULT 'no',
+  `insert_date` datetime DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_parcel_business_info_user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- add_parcel_business_outlet() AND add_parcel_business_order() both
+-- insert into this table, so it carries outlet and order columns.
+CREATE TABLE IF NOT EXISTS `tbl_parcel_business_outlet` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `business_id` int DEFAULT NULL,
+  `outlet_id` int DEFAULT NULL,
+  `outlet_name` varchar(200) DEFAULT NULL,
+  `outlet_address` text,
+  `o_latitude` varchar(16) DEFAULT NULL,
+  `o_longitude` varchar(16) DEFAULT NULL,
+  `customer_name` varchar(64) DEFAULT NULL,
+  `customer_country_code` varchar(8) DEFAULT NULL,
+  `customer_phone` varchar(16) DEFAULT NULL,
+  `pickup_address` text,
+  `pickup_latitude` varchar(16) DEFAULT NULL,
+  `pickup_longitude` varchar(16) DEFAULT NULL,
+  `delivery_address` text,
+  `delivery_latitude` varchar(16) DEFAULT NULL,
+  `delivery_longitude` varchar(16) DEFAULT NULL,
+  `amount` double(10,2) DEFAULT '0.00',
+  `total_amount` double(10,2) DEFAULT '0.00',
+  `base_fare` double(10,2) DEFAULT '0.00',
+  `rate_per_min` double(10,2) DEFAULT '0.00',
+  `price_ratio` double(8,2) DEFAULT '0.00',
+  `discount_amount` double(10,2) DEFAULT '0.00',
+  `fixed_amount` double(10,2) DEFAULT '0.00',
+  `insert_date` datetime DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_parcel_business_outlet_business` (`business_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS `tbl_parcel_business_discount` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `business_info_id` int NOT NULL,
+  `discount_amount` double(10,2) DEFAULT '0.00',
+  `max_discount_amount` double(10,2) DEFAULT '0.00',
+  `discount_type` varchar(16) DEFAULT NULL,
+  `start_date` datetime DEFAULT NULL,
+  `end_date` datetime DEFAULT NULL,
+  `is_active` varchar(8) DEFAULT 'yes',
+  PRIMARY KEY (`id`),
+  KEY `idx_parcel_business_discount_business` (`business_info_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS `tbl_parcel_business_bulk_upload` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `user_id` bigint DEFAULT NULL,
+  `business_id` int DEFAULT NULL,
+  `file_path` varchar(255) DEFAULT NULL,
+  `fix_price` double(10,2) DEFAULT '0.00',
+  `insert_date` datetime DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- One row per corporate parcel. parcel_id is the public 14-char nanoid.
+CREATE TABLE IF NOT EXISTS `tbl_parcel_delivery` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `parcel_id` varchar(32) DEFAULT NULL,
+  `customer_order_no` varchar(100) DEFAULT NULL,
+  `customer_id` bigint DEFAULT NULL,
+  `business_id` int DEFAULT NULL,
+  `assign_driver_id` bigint DEFAULT NULL,
+  `pickup_address` text,
+  `pickup_latitude` varchar(16) DEFAULT NULL,
+  `pickup_longitude` varchar(16) DEFAULT NULL,
+  `pickup_h3_resolution_8` varchar(32) DEFAULT NULL,
+  `dropoff_address` text,
+  `dropoff_latitude` varchar(16) DEFAULT NULL,
+  `dropoff_longitude` varchar(16) DEFAULT NULL,
+  `dropoff_h3_resolution_8` varchar(32) DEFAULT NULL,
+  `customer_name` varchar(64) DEFAULT NULL,
+  `customer_country_code` varchar(8) DEFAULT '+880',
+  `customer_phone` varchar(16) DEFAULT NULL,
+  `parcel_type` varchar(64) DEFAULT NULL,
+  `parcel_pay_by` varchar(32) DEFAULT NULL,
+  `parcel_weight` varchar(32) DEFAULT NULL,
+  `item_price` double(10,2) DEFAULT '0.00',
+  `cash_collection` double(10,2) DEFAULT '0.00',
+  `delivery_charge` double(10,2) DEFAULT '0.00',
+  `discount_amount` double(10,2) DEFAULT '0.00',
+  `fixed_amount` double(10,2) DEFAULT '0.00',
+  `is_item_price_paid` varchar(8) DEFAULT 'no',
+  `final_detination` varchar(8) DEFAULT 'yes',
+  `otp_code` varchar(10) DEFAULT NULL,
+  `otp_send_at` datetime DEFAULT NULL,
+  `status` varchar(32) DEFAULT 'pending',
+  `insert_date` datetime DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_parcel_delivery_parcel_id` (`parcel_id`),
+  KEY `idx_parcel_delivery_customer` (`customer_id`),
+  KEY `idx_parcel_delivery_driver` (`assign_driver_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Hub-to-hub legs of a parcel; parcel_id = tbl_parcel_delivery.id
+CREATE TABLE IF NOT EXISTS `tbl_parcel_n_route` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `parcel_id` bigint NOT NULL,
+  `pickup_address` text,
+  `pickup_latitude` varchar(16) DEFAULT NULL,
+  `pickup_longitude` varchar(16) DEFAULT NULL,
+  `dropoff_address` text,
+  `dropoff_latitude` varchar(16) DEFAULT NULL,
+  `dropoff_longitude` varchar(16) DEFAULT NULL,
+  `status` varchar(32) DEFAULT 'pending',
+  `insert_date` datetime DEFAULT CURRENT_TIMESTAMP,  -- inferred
+  PRIMARY KEY (`id`),
+  KEY `idx_parcel_n_route_parcel` (`parcel_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- parcel_id = tbl_parcel_delivery.id
+CREATE TABLE IF NOT EXISTS `tbl_parcel_tracker` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `parcel_id` bigint NOT NULL,
+  `event_name` varchar(150) DEFAULT NULL,
+  `event_note` text,
+  `event_time` datetime DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_parcel_tracker_parcel` (`parcel_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- One row per driver per operation_date
+CREATE TABLE IF NOT EXISTS `tbl_parcel_driver_disburse` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `driver_id` bigint NOT NULL,
+  `total_item_delivered` int DEFAULT '0',
+  `total_amount_receivable` double(10,2) DEFAULT '0.00',
+  `operation_date` date DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_parcel_driver_disburse` (`driver_id`,`operation_date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Migration: 004
+-- Task: REC-DB-005
+-- Purpose: Add the columns and ENUM values the API code uses on tables
+-- that exist in digitalridemain.sql but are missing them.
+--
+-- Columns were found by matching every SQL statement and `SET ?`
+-- parameter object in config/, modules/ and helper/ against the dump.
+-- tbl_user.city_id is not repeated here: migration 002 adds it.
+--
+-- Run once, after 002 and 003. MySQL 8.0 has no ADD COLUMN IF NOT
+-- EXISTS, so re-running this file fails with "Duplicate column".
+-- ENUM changes only append values; existing values keep their order.
+
+SET NAMES utf8mb4;
+
+-- ---------------------------------------------------------------
+-- tbl_fare_with_time
+-- get_fare_with_time() filters on city_name, STATUS and intercity_fare
+-- and reads surge and cancel_time. Without these columns every fare
+-- estimate fails. Defaults keep the existing rows usable as Dhaka,
+-- non-intercity fares.
+-- intercity_fare values used in code: 'yes', 'no', 'parcel'.
+-- ---------------------------------------------------------------
+ALTER TABLE tbl_fare_with_time
+    ADD COLUMN city_name varchar(64) NOT NULL DEFAULT 'Dhaka' AFTER vehicle_id,
+    ADD COLUMN intercity_fare enum('yes','no','parcel') NOT NULL DEFAULT 'no' AFTER city_name,
+    ADD COLUMN surge double(8,2) NOT NULL DEFAULT '0.00' AFTER splitting_ratio,
+    ADD COLUMN cancel_time int NOT NULL DEFAULT '0' AFTER cancellation,
+    ADD COLUMN status enum('Active','Inactive') NOT NULL DEFAULT 'Active' AFTER update_by,
+    ADD KEY idx_fare_with_time_lookup (city_name, vehicle_id, intercity_fare);
+
+-- ---------------------------------------------------------------
+-- tbl_ride
+-- Written by Customer add_ride, Driver complete_ride, group/parcel
+-- rides and the IBBL payment callback.
+-- ---------------------------------------------------------------
+ALTER TABLE tbl_ride
+    MODIFY COLUMN status enum('Pending','Accepted','Started','Arrived','Completed','Cancelled','Rejected','Not_accepted','Confirmed','Directcall_pending','Fake_Ride') NOT NULL,
+    MODIFY COLUMN payment_type enum('Cash','Card','Wallet','MobileBanking') NOT NULL,
+    ADD COLUMN parent_ride_id bigint NOT NULL DEFAULT '0' AFTER id,
+    ADD COLUMN admin_id bigint NOT NULL DEFAULT '0' AFTER fleet_id,
+    ADD COLUMN actual_pickup_address text AFTER pickup_longitude,
+    ADD COLUMN actual_pickup_latitude varchar(16) NOT NULL DEFAULT '' AFTER actual_pickup_address,
+    ADD COLUMN actual_pickup_longitude varchar(16) NOT NULL DEFAULT '' AFTER actual_pickup_latitude,
+    ADD COLUMN actual_dropoff_address text AFTER dropoff_longitude,
+    ADD COLUMN actual_dropoff_latitude varchar(16) NOT NULL DEFAULT '' AFTER actual_dropoff_address,
+    ADD COLUMN actual_dropoff_longitude varchar(16) NOT NULL DEFAULT '' AFTER actual_dropoff_latitude,
+    ADD COLUMN h3_resolution_8 varchar(32) NOT NULL DEFAULT '' AFTER actual_dropoff_longitude,
+    ADD COLUMN is_intercity enum('yes','no','parcel') NOT NULL DEFAULT 'no' AFTER h3_resolution_8,
+    ADD COLUMN is_direct_booking varchar(8) NOT NULL DEFAULT 'No' AFTER is_intercity,
+    ADD COLUMN minimum_fare double(10,2) NOT NULL DEFAULT '0.00' AFTER rate_per_min,
+    ADD COLUMN cancel_time int NOT NULL DEFAULT '0' AFTER cancellation,
+    ADD COLUMN surge double(8,2) NOT NULL DEFAULT '0.00' AFTER cancel_time,
+    ADD COLUMN price_ratio double(8,2) NOT NULL DEFAULT '0.00' AFTER surge,
+    ADD COLUMN doctor_fee double(10,2) NOT NULL DEFAULT '0.00' AFTER price_ratio,
+    ADD COLUMN schedule_payment_amount double(10,2) NOT NULL DEFAULT '0.00' AFTER total_amount,
+    ADD COLUMN driver_percent double(5,2) NOT NULL DEFAULT '0.00' AFTER owner_earning,
+    ADD COLUMN owner_percent double(5,2) NOT NULL DEFAULT '0.00' AFTER driver_percent,
+    ADD COLUMN max_promocode_amount double(10,2) NOT NULL DEFAULT '0.00' AFTER promocode_amount,
+    ADD COLUMN gateway varchar(32) NOT NULL DEFAULT '' AFTER transaction_id,
+    ADD COLUMN transaction_status varchar(64) NOT NULL DEFAULT '' AFTER gateway,
+    ADD COLUMN IBBL_token text AFTER transaction_status,
+    ADD COLUMN parcel_reciver_name varchar(64) NOT NULL DEFAULT '' AFTER path,
+    ADD COLUMN parcel_reciver_country_code varchar(8) NOT NULL DEFAULT '' AFTER parcel_reciver_name,
+    ADD COLUMN parcel_reciver_phone varchar(16) NOT NULL DEFAULT '' AFTER parcel_reciver_country_code,
+    ADD COLUMN parcel_type varchar(64) NOT NULL DEFAULT '' AFTER parcel_reciver_phone,
+    ADD COLUMN parcel_pay_by varchar(32) NOT NULL DEFAULT '' AFTER parcel_type,
+    ADD COLUMN parcel_weight varchar(32) NOT NULL DEFAULT '' AFTER parcel_pay_by,
+    ADD KEY idx_ride_parent (parent_ride_id);
+
+-- ---------------------------------------------------------------
+-- tbl_user
+-- Driver location updates set currently_online / h3_resolution_8 /
+-- last_update_location; nearby-driver search filters on
+-- currently_online = 1, is_parcel = 'yes' and parcel = 'On'.
+-- ---------------------------------------------------------------
+ALTER TABLE tbl_user
+    ADD COLUMN currently_online tinyint(1) NOT NULL DEFAULT '0' AFTER is_free,
+    ADD COLUMN is_parcel enum('yes','no') NOT NULL DEFAULT 'no' AFTER currently_online,
+    ADD COLUMN parcel enum('On','Off') NOT NULL DEFAULT 'Off' AFTER is_parcel,
+    ADD COLUMN h3_resolution_8 varchar(32) NOT NULL DEFAULT '' AFTER longitude,
+    ADD COLUMN last_update_location datetime DEFAULT NULL AFTER h3_resolution_8,
+    ADD KEY idx_user_h3 (h3_resolution_8);
+
+-- ---------------------------------------------------------------
+-- Driver profile and documents
+-- ---------------------------------------------------------------
+ALTER TABLE tbl_driver_details
+    ADD COLUMN enable_intercity enum('yes','no') NOT NULL DEFAULT 'no' AFTER route_permit_number,
+    ADD COLUMN apply_parcel tinyint(1) NOT NULL DEFAULT '0' AFTER enable_intercity,
+    ADD COLUMN parcel_ref_name varchar(64) NOT NULL DEFAULT '' AFTER apply_parcel,
+    ADD COLUMN parcel_ref_relation varchar(64) NOT NULL DEFAULT '' AFTER parcel_ref_name,
+    ADD COLUMN parcel_ref_contact_number varchar(16) NOT NULL DEFAULT '' AFTER parcel_ref_relation,
+    ADD COLUMN parcel_ref_nid_number varchar(32) NOT NULL DEFAULT '' AFTER parcel_ref_contact_number,
+    ADD COLUMN parcel_ref_address text AFTER parcel_ref_nid_number;
+
+-- driver_model.js compares these to '' and checks vehicle_front_pic
+-- IS NOT NULL for intercity eligibility, so they stay NULL until set.
+ALTER TABLE tbl_driver_document
+    ADD COLUMN national_id_card_back varchar(64) NOT NULL DEFAULT '' AFTER national_id_card,
+    ADD COLUMN reference_nid_pic varchar(64) NOT NULL DEFAULT '' AFTER other_document,
+    ADD COLUMN residence_electric_bill_pic varchar(64) NOT NULL DEFAULT '' AFTER reference_nid_pic,
+    ADD COLUMN vehicle_front_pic varchar(64) DEFAULT NULL AFTER residence_electric_bill_pic,
+    ADD COLUMN vehicle_back_pic varchar(64) DEFAULT NULL AFTER vehicle_front_pic,
+    ADD COLUMN inside_pic varchar(64) DEFAULT NULL AFTER vehicle_back_pic,
+    ADD COLUMN other_intercity_evidence varchar(64) DEFAULT NULL AFTER inside_pic;
+
+-- Mobile wallet payout accounts (bKash disbursement reads bkash_account)
+ALTER TABLE tbl_bankinfo
+    ADD COLUMN bkash_account varchar(32) NOT NULL DEFAULT '' AFTER routing_number,
+    ADD COLUMN nagad_account varchar(32) NOT NULL DEFAULT '' AFTER bkash_account,
+    ADD COLUMN rocket_account varchar(32) NOT NULL DEFAULT '' AFTER nagad_account;
+
+-- driver_model.js update_location stores the driver's track here
+ALTER TABLE tbl_ride_location
+    ADD COLUMN driver_id bigint NOT NULL DEFAULT '0' AFTER ride_id,
+    ADD COLUMN altitude varchar(16) NOT NULL DEFAULT '' AFTER longitude,
+    ADD KEY idx_ride_location_driver (driver_id, insertdate);
+
+-- ---------------------------------------------------------------
+-- Payments and settlement
+-- ---------------------------------------------------------------
+
+-- Bkash_b2c/model.js driverTransaction() and the driver settlement
+-- history list.
+ALTER TABLE tbl_settlement_history
+    ADD COLUMN gateway varchar(32) NOT NULL DEFAULT '' AFTER user_type,
+    ADD COLUMN pay_type varchar(32) NOT NULL DEFAULT '' AFTER gateway,
+    ADD COLUMN promotion_disburse varchar(32) NOT NULL DEFAULT '' AFTER pay_type,
+    ADD COLUMN trxID varchar(64) NOT NULL DEFAULT '' AFTER promotion_disburse,
+    ADD COLUMN paymentID varchar(64) NOT NULL DEFAULT '' AFTER trxID,
+    ADD COLUMN merchantInvoiceNumber varchar(64) NOT NULL DEFAULT '' AFTER paymentID,
+    ADD COLUMN currency varchar(8) NOT NULL DEFAULT '' AFTER merchantInvoiceNumber,
+    ADD COLUMN transactionStatus varchar(32) NOT NULL DEFAULT '' AFTER currency,
+    ADD COLUMN admin_id bigint NOT NULL DEFAULT '0' AFTER transactionStatus;
+
+-- Campaign bonus points are summed WHERE campaign_id = 1
+ALTER TABLE tbl_wallet
+    ADD COLUMN campaign_id int NOT NULL DEFAULT '0' AFTER bus_booking_id;
+
+-- ---------------------------------------------------------------
+-- Referral bonus tracking (config/common.js, Referrel_bonus/service.js)
+-- ---------------------------------------------------------------
+ALTER TABLE tbl_referral_use
+    ADD COLUMN user_type enum('Customer','Driver') DEFAULT NULL AFTER referral_user,
+    ADD COLUMN no_of_ride int NOT NULL DEFAULT '0' AFTER referral_amount,
+    ADD COLUMN ride_amount double(10,2) NOT NULL DEFAULT '0.00' AFTER no_of_ride,
+    ADD COLUMN current_no_of_ride int NOT NULL DEFAULT '0' AFTER ride_amount,
+    ADD COLUMN current_ride_amount double(10,2) NOT NULL DEFAULT '0.00' AFTER current_no_of_ride,
+    ADD COLUMN referral_user_percentage double(5,2) NOT NULL DEFAULT '0.00' AFTER current_ride_amount,
+    ADD COLUMN referred_user_percentage double(5,2) NOT NULL DEFAULT '0.00' AFTER referral_user_percentage,
+    ADD COLUMN referral_config text AFTER referred_user_percentage;
+
+-- ---------------------------------------------------------------
+-- Ratings, SOS and contact
+-- ---------------------------------------------------------------
+
+-- Bus_coach/bus_coach_model.js rates a bus company per booking
+ALTER TABLE tbl_rate_review
+    ADD COLUMN bus_company_id bigint NOT NULL DEFAULT '0' AFTER driver_id,
+    ADD COLUMN booking_id bigint NOT NULL DEFAULT '0' AFTER bus_company_id;
+
+ALTER TABLE tbl_sos_request
+    ADD COLUMN user_latitude varchar(16) NOT NULL DEFAULT '' AFTER ride_id,
+    ADD COLUMN user_longitude varchar(16) NOT NULL DEFAULT '' AFTER user_latitude,
+    ADD COLUMN request_by varchar(16) NOT NULL DEFAULT '' AFTER user_longitude;
+
+ALTER TABLE tbl_contactus
+    ADD COLUMN name varchar(64) NOT NULL DEFAULT '' AFTER user_id;
+
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;

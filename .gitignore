@@ -87,6 +87,9 @@ $RECYCLE.BIN/
 *.sql.gz
 *.dump
 *.bak
+# Schema files are source code, not dumps
+!database/migrations/*.sql
+!docker/mysql/bootstrap/*.sql
 
 # ==========================================
 # Docker / local development overrides
