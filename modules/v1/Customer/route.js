@@ -373,7 +373,14 @@ router.post("/vehicle_fareestimation_for_parcel",function(req,res){
 /* This api is use for signup of customer */
 router.post("/signup", function(req,res){
     common.decryption(req.body, function (request){
-        // console.log(request);
+        // common.decryption passes [] when the body is present but cannot be decrypted
+        if (Array.isArray(request)) {
+            common.encryption({code: '0', message: t('text_rest_invalidparam')}, function(response){
+                res.status(200);
+                res.json(response);
+            });
+            return;
+        }
         var rules = {
             name : 'required',
             email : 'required',

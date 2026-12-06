@@ -36,15 +36,16 @@ var Customer = {
                 if (!err) {
                     if (result == '') {
                         if (len == i) {
-                            callback(true, t('text_user_is_available', {field: item.value}), 1);
+                            callback(true, t('text_user_is_available', {field: item.value}), '1');
                             return;
                         }
                     } else {
-                        callback(null, t('text_user_exist', {field: item.value}), 0);
+                        callback(null, t('text_user_exist', {field: item.value}), '0');
                         return;
                     }
                 } else {
-                    callback(null, t('text_user_err'), 0);
+                    console.error('Customer check_unique query failed:', err.code, err.sqlMessage);
+                    callback(null, t('text_user_err'), '0');
                     return;
 
                 }
@@ -230,21 +231,22 @@ var Customer = {
                 var new_user_id = '';
                 Customer.add_device_info(req, result.insertId, function (token) {
                     if (!token) {
-                        return callback(null, t('text_user_err'), 0);
+                        return callback(null, t('text_user_err'), '0');
                     }
 
                     new_user_id = result.insertId;
                     globals.login_user_id = new_user_id;
                     Customer.details(new_user_id, function (response, msg, code) {
                         if (response == null) {
-                            callback(null, t('text_user_err'), 0);
+                            callback(null, t('text_user_err'), '0');
                         } else {
                             response = Object.assign({}, response, {token: token});
-                            callback(response, t('text_customer_signup_success'), 1);
+                            callback(response, t('text_customer_signup_success'), '1');
                         }
                     });
                 });
             } else {
+                console.error('Customer signup insert failed:', err.code, err.sqlMessage);
                 callback(null, t('text_user_insert_err'), '0');
             }
         });
@@ -318,7 +320,7 @@ var Customer = {
         con.query("SELECT * FROM tbl_user WHERE id = '" + id + "' AND  status = 'Active'", function (err, result, fields) {
             if (!err) {
                 if (result.length > 0) {
-                    // delete result[0].password;
+                    delete result[0].password;
                     result[0].profile_image = globals.CUSTOMER_IMAGE + result[0].profile_image;
                     callback(result[0], t('text_customer_detail'), 1);
                 } else {
