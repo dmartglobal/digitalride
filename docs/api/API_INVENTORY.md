@@ -8,7 +8,7 @@ Identifiers such as `CUS-AUTH-005` are documentation references only. They do no
 
 ## How to read this inventory
 
-- **Static analysis.** Routes, request fields, response codes, tables and external services were extracted from source, following each handler into the model and helper functions it calls (up to five levels). Nothing was executed except the two customer endpoints listed under "Verified endpoints".
+- **Static analysis.** Routes, request fields, response codes, tables and external services were extracted from source, following each handler into the model and helper functions it calls (up to five levels). Only the endpoints listed under "Verified endpoints" have been executed.
 - **Tables are an upper bound.** A table is listed when any reachable code path uses it. A particular request may touch fewer tables. `(ref)` means the table name appears but the operation (read or write) could not be determined.
 - **Request fields** come from each handler's `Validator` rules. Fields the code reads without a rule (for example `uuid` on signup) are not listed.
 - **Response codes** are the literal business codes found in the handler and the model functions it calls directly. `-1` with HTTP 401 comes from the shared middleware for every endpoint that checks the API key.
@@ -115,18 +115,24 @@ Whitelist entries that match no registered route: `forgotpassword`, `success`, `
 
 | Status | Endpoints |
 | --- | ---: |
-| BACKEND_VERIFIED | 2 |
-| BLOCKED | 6 |
-| DISCOVERED | 167 |
+| BACKEND_VERIFIED | 6 |
+| BLOCKED | 7 |
+| DISCOVERED | 162 |
 
-BLOCKED means a source-confirmed missing database object sits on the endpoint's main path: a missing stored procedure, or the missing column `tbl_vehicle.order_in` in fare estimation. See `API_KNOWN_ISSUES.md`.
+BLOCKED means a source-confirmed missing database object or required content sits on the endpoint's main path: a missing stored procedure, the missing column `tbl_vehicle.order_in` in fare estimation, or the missing column `tbl_cms_pages.contents_bn` and terms content (APP-BOOT-005). See `API_KNOWN_ISSUES.md`.
 
 ### Verified endpoints
 
-| API ID | Endpoint | Evidence (2026-12-06, Docker gateway, commit `15256c1`) | Outstanding acceptance cases |
+| API ID | Endpoint | Evidence (Docker gateway) | Outstanding acceptance cases |
 | --- | --- | --- | --- |
-| CUS-AUTH-004 | `POST /api/v1/customer/signup` | Encrypted requests, direct and through Nginx: success `'1'` with token and no password; duplicate email and phone `'0'`; missing name and device_token `'0'`; invalid and missing api-key HTTP 401 `'-1'`. Database: one `tbl_user` row and one `tbl_user_device` row per customer. Postman collection run from the Windows host. | Referral branch (blocked by KI-DEF-002), `city_id`, emergency contact fields, Bangla locale, manual run in Postman Desktop on both computers, mobile app test. |
-| CUS-AUTH-005 | `POST /api/v1/customer/login` | Phone login and email login: code `1` with token and no password; unknown customer `'11'`; missing device_type and phone `'0'`. Session token in the response matched `tbl_user_device.token`; one device row per customer after login. | Inactive customer (`'3'`), customer without name (`12`), manual Postman run, mobile app test. |
+| APP-BOOT-001 | `POST /api/v1/customer/api_version` | 2026-12-07, commit `73ade41`: HTTP 200, `{"data":{"version":"1.0.0"}}` (no code, KI-DEF-017), equal to `tbl_api_version.customer_play_store`; `en`, `bn`, no language, empty body all the same; missing and invalid api-key HTTP 401 `'-1'`. Contract: `contracts/application-bootstrap/APP-BOOT-001.md`. | Postman Desktop run; mobile app test; approved version values (KI-Q-011). |
+| APP-BOOT-002 | `POST /api/v1/driver/api_version` | As APP-BOOT-001, from `driver_play_store`. | As APP-BOOT-001. |
+| APP-BOOT-003 | `POST /api/v1/customer/get_service_city_list` | 2026-12-07: code `1` (number), `[{id:1,name:"Dhaka"}]` in `en`, `[{id:1,name_bn:"ঢাকা"}]` in `bn`; matches the active rows of `tbl_city`; api-key negatives HTTP 401. | Postman Desktop run; mobile app test; approved city list (KI-Q-010). |
+| APP-BOOT-004 | `POST /api/v1/driver/get_service_city_list` | As APP-BOOT-003. | As APP-BOOT-003. |
+| CUS-AUTH-004 | `POST /api/v1/customer/signup` | 2026-12-06, commit `15256c1`: encrypted requests, direct and through Nginx: success `'1'` with token and no password; duplicate email and phone `'0'`; missing name and device_token `'0'`; invalid and missing api-key HTTP 401 `'-1'`. Database: one `tbl_user` row and one `tbl_user_device` row per customer. Postman collection run from the Windows host. Regression 2026-12-07 through the REC-B00 collection scripts, including the new negative requests. | Referral branch (blocked by KI-DEF-002), `city_id`, emergency contact fields, Bangla locale, manual run in Postman Desktop on both computers, mobile app test. |
+| CUS-AUTH-005 | `POST /api/v1/customer/login` | Phone login and email login: code `1` with token and no password; unknown customer `'11'`; missing device_type and phone `'0'`. Session token in the response matched `tbl_user_device.token`; one device row per customer after login. Regression 2026-12-07 as for CUS-AUTH-004. | Inactive customer (`'3'`), customer without name (`12`), manual Postman run, mobile app test. |
+
+Blocked in REC-B01: APP-BOOT-005 `terms_and_condition` (English `'1'` without content: `tbl_cms_pages` empty; Bangla `'0'`: column `contents_bn` missing). See KI-DEF-018, KI-DEF-019, KI-DEP-005.
 
 ## Duplicate, disabled and unreachable routes
 
@@ -147,11 +153,11 @@ Auth: `KEY` = API key only, `SESSION` = API key + session token, `NONE` = no che
 
 | API ID | Method | Endpoint | Auth | Priority | Status | Database | Source |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| APP-BOOT-001 | POST | `/api/v1/customer/api_version` | KEY | P0 | DISCOVERED | AVAILABLE | `modules/v1/Customer/route.js:2392` |
-| APP-BOOT-002 | POST | `/api/v1/driver/api_version` | KEY | P0 | DISCOVERED | AVAILABLE | `modules/v1/Driver/route.js:2440` |
-| APP-BOOT-003 | POST | `/api/v1/customer/get_service_city_list` | KEY | P0 | DISCOVERED | AVAILABLE | `modules/v1/Customer/route.js:2250` |
-| APP-BOOT-004 | POST | `/api/v1/driver/get_service_city_list` | KEY | P0 | DISCOVERED | AVAILABLE | `modules/v1/Driver/route.js:2223` |
-| APP-BOOT-005 | POST | `/api/v1/customer/terms_and_condition` | KEY | P1 | DISCOVERED | REQUIRES_SEED_DATA | `modules/v1/Customer/route.js:2220` |
+| APP-BOOT-001 | POST | `/api/v1/customer/api_version` | KEY | P0 | BACKEND_VERIFIED | AVAILABLE | `modules/v1/Customer/route.js:2392` |
+| APP-BOOT-002 | POST | `/api/v1/driver/api_version` | KEY | P0 | BACKEND_VERIFIED | AVAILABLE | `modules/v1/Driver/route.js:2440` |
+| APP-BOOT-003 | POST | `/api/v1/customer/get_service_city_list` | KEY | P0 | BACKEND_VERIFIED | AVAILABLE | `modules/v1/Customer/route.js:2250` |
+| APP-BOOT-004 | POST | `/api/v1/driver/get_service_city_list` | KEY | P0 | BACKEND_VERIFIED | AVAILABLE | `modules/v1/Driver/route.js:2223` |
+| APP-BOOT-005 | POST | `/api/v1/customer/terms_and_condition` | KEY | P1 | BLOCKED | MISSING_COLUMN, REQUIRES_SEED_DATA | `modules/v1/Customer/route.js:2220` |
 
 ### 01.01 Customer: Authentication and Registration
 

@@ -1,17 +1,27 @@
 # DigitalRide API Recovery Roadmap
 
-Source commit: `15256c1`. Prepared 2026-12-07. Status: **proposal for technical lead approval.** Priorities, batch order and owners are not approved scope.
+Source commit: `15256c1` (application source unchanged at `73ade41`). Prepared 2026-12-07; progress updated after REC-B00 and REC-B01. Status: **proposal for technical lead approval.** Priorities, batch order and owners are not approved scope.
 
 The 175 endpoints are grouped into a foundation batch and 14 recovery batches. The 34 P0 endpoints sit in batches B01 to B09. They make up the core journey: start the apps, register and log in, put a driver online, find drivers, estimate a fare, book, serve and finish a ride. Batches B10 to B14 can wait until the P0 journey works.
 
 Batch membership is by API ID prefix, so every endpoint in `API_INVENTORY.csv` belongs to exactly one batch.
+
+**All 175 endpoints remain in the recovery inventory.** Priorities (P0, P1, P2) and batch numbers set the order of work, not which endpoints are kept: no endpoint is excluded or retired by being P2 or in a late batch. An endpoint leaves the scope only through an explicit DEFERRED or DEPRECATED decision by the technical lead.
+
+## Progress (2026-12-07)
+
+| Batch | State | Result |
+| --- | --- | --- |
+| REC-B00 | Implemented, awaiting review | Shared Postman authentication modes, separate customer and driver sessions, body and response modes, negative-test configuration (`docs/API_TESTING.md`). Verified with a Node.js stand-in for the Postman sandbox; Postman Desktop run pending (KI-TOOL-004). Driver session handling verified only with a local mock: driver login is not recovered yet. |
+| REC-B01 | Executed, awaiting review | APP-BOOT-001 to 004 BACKEND_VERIFIED. APP-BOOT-005 BLOCKED: terms content missing (KI-DEP-005) and column `tbl_cms_pages.contents_bn` missing (KI-DEF-018). Contracts in `contracts/application-bootstrap/`. |
+| REC-B02 | Not started | Waits for the technical lead's review of B00 and B01. |
 
 ## Batches
 
 | Batch | Scope | API IDs | Endpoints | P0 | P1 | P2 | Blocked now |
 | --- | --- | --- | ---: | ---: | ---: | ---: | --- |
 | REC-B00 | Shared Postman authentication foundation | Collection only | 0 | | | | |
-| REC-B01 | Application bootstrap and public configuration | APP-BOOT | 5 | 4 | 1 | 0 | |
+| REC-B01 | Application bootstrap and public configuration | APP-BOOT | 5 | 4 | 1 | 0 | APP-BOOT-005 |
 | REC-B02 | Customer authentication | CUS-AUTH | 5 | 4 | 1 | 0 | |
 | REC-B03 | Customer profile and session | CUS-PRO, CUS-SES | 6 | 2 | 4 | 0 | |
 | REC-B04 | Driver authentication, profile and session | DRV-AUTH, DRV-PRO, DRV-SES | 19 | 6 | 7 | 6 | DRV-PRO-001 |
@@ -25,7 +35,7 @@ Batch membership is by API ID prefix, so every endpoint in `API_INVENTORY.csv` b
 | REC-B12 | Referral, promotions and campaigns | CUS-PROMO, DRV-INC, REF-BON, CMP-DRV | 20 | 0 | 1 | 19 | CUS-PROMO-004, DRV-INC-001 |
 | REC-B13 | Parcel and Bus Coach | PAR, BUS | 22 | 0 | 0 | 22 | |
 | REC-B14 | Internal and administrative services | INT-CACHE, INT-DOC, INT-OPS | 15 | 0 | 1 | 14 | |
-| **Total** | | | **175** | **34** | **47** | **94** | **6** |
+| **Total** | | | **175** | **34** | **47** | **94** | **7** |
 
 B04 includes driver session endpoints (logout, device) because they share the driver token. B10 adds support endpoints and B14 adds internal endpoints, which the preliminary batch list did not name.
 
@@ -34,7 +44,7 @@ B04 includes driver session endpoints (logout, device) because they share the dr
 | Batch | Must be in place first | Technical lead decisions needed |
 | --- | --- | --- |
 | REC-B00 | Nothing | Approve the shared authentication design (`API_TESTING_STANDARD.md`) |
-| REC-B01 | B00 | None |
+| REC-B01 | B00 | Approve terms content and a `contents_bn` migration for APP-BOOT-005 (KI-DEF-018, KI-DEP-005); confirm version values and service cities (KI-Q-010, KI-Q-011) |
 | REC-B02 | B00. Signup and login are already backend-verified | Seed test numbers in `tbl_static_otp` for OTP without SMS; fix or defer KI-DEF-002 (referral branch) |
 | REC-B03 | B02 | Accept or fix KI-SEC-001 (role not enforced) for the demo |
 | REC-B04 | B00 (driver session) | Recover or stub `getDriverSettlementAmount` (KI-DEF-001); seed an approved demo driver (details, documents, vehicle, bank info) |

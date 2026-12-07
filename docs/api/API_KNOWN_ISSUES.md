@@ -1,8 +1,10 @@
 # DigitalRide API Known Issues
 
-Source commit: `15256c1`. Analysed 2026-12-07. Line numbers refer to that commit.
+Source commit: `15256c1`. Analysed 2026-12-07. Line numbers refer to that commit (the application source is unchanged at `73ade41`).
 
-This register lists defects, security risks, missing dependencies and open questions found while building the API inventory. Nothing here has been fixed: the inventory assignment does not change code, schema or configuration. Each issue needs a technical lead decision before work starts.
+Updated 2026-12-07 for REC-B00 and REC-B01: KI-DEF-017 to 020, KI-DEP-005, KI-TOOL-004 and KI-Q-009 to 011 added; KI-TOOL-001 to 003 resolved.
+
+This register lists defects, security risks, missing dependencies and open questions found while building the API inventory and recovering its batches. No backend code, schema or configuration issue here has been fixed: recovery does not change them without approval. Each issue needs a technical lead decision before work starts.
 
 Issue IDs are referenced from the `Known Issues` column of `API_INVENTORY.csv`.
 
@@ -14,10 +16,10 @@ Issue IDs are referenced from the `Known Issues` column of `API_INVENTORY.csv`.
 | Category | Source-confirmed | Suspected |
 | --- | ---: | ---: |
 | Security (KI-SEC) | 9 | 1 |
-| Defects (KI-DEF) | 15 | 1 |
-| Missing local dependencies (KI-DEP) | 4 | 0 |
-| Test tooling (KI-TOOL) | 3 | 0 |
-| Open questions (KI-Q) | | 8 |
+| Defects (KI-DEF) | 19 | 1 |
+| Missing local dependencies (KI-DEP) | 5 | 0 |
+| Test tooling (KI-TOOL) | 4 (3 resolved) | 0 |
+| Open questions (KI-Q) | | 11 |
 
 ## Security findings
 
@@ -52,7 +54,7 @@ SQL built by string concatenation is widespread (see CLAUDE.md). It is not liste
 | KI-DEF-001 | **Four stored procedures are missing** from the live database, the bootstrap and the migrations: `getDriverSettlementAmount`, `rideTargetBonusByUserId`, `RideTargetBonusAchivementByUserId`, `GenerateUniqueValue`. Their logic is not recoverable from this repository. | `Driver/driver_model.js:415`, `:1409`, `:3896`; `Customer/customer_model.js:2629` | DRV-PRO-001 (`driver/details`), DRV-HIST-004, DRV-INC-001, CUS-PROMO-004 |
 | KI-DEF-002 | **Missing column `tbl_referral_bonus.city_id`.** The referral settings query filters on it and fails. The signup route then reads `settings_result.max_no_of_referral` from an undefined result, which throws inside a database callback and can stop the API process. Only the referral branch is affected. | `config/common.js:1378`; `Customer/route.js:467` | CUS-AUTH-004, DRV-AUTH-004 (with `referral_code`) |
 | KI-DEF-003 | **Missing column `tbl_vehicle.order_in`** in the main fare query of `vehicle_details_with_fare_by_city`. | `Customer/customer_model.js:3415` | CUS-FARE-001, CUS-FARE-002 |
-| KI-DEF-004 | **Duplicate route** `POST /api/v1/driver/contactus` (lines 1177 and 1213). The second registration is unreachable when the first responds. | `Driver/route.js:1177`, `:1213` | DRV-SUP-001 |
+| KI-DEF-004 | **Duplicate route** `POST /api/v1/driver/contactus` (lines 1177 and 1213). The second registration is unreachable when the first responds. The inventory uses line 1177 as DRV-SUP-001's source; the implementation is unchanged. | `Driver/route.js:1177`, `:1213` | DRV-SUP-001 |
 | KI-DEF-005 | **Dead configuration.** `update_driver_settlement_amount` is commented out (`Driver/route.js:2101`). Five whitelist names match no route: `forgotpassword`, `success`, `fail`, `cancel`, `save-h3-resolution`. | `Driver/route.js:2101`; `config/common.js:77` | None (dead code) |
 | KI-DEF-006 | **`BASE_URL` has two meanings.** It is the API's own base URL (`config/constants.js:4`) and the bKash API base URL (`Bkash_b2c/service.js:4`). One value cannot serve both. | as listed | PAY-BKS-001 to 006 |
 | KI-DEF-007 | **Duplicate helper** `send_mail` is defined twice in the same object; the second definition (line 850) silently replaces the first (line 326). | `config/common.js:326`, `:850` | Callers of `common.send_mail` |
@@ -63,6 +65,10 @@ SQL built by string concatenation is widespread (see CLAUDE.md). It is not liste
 | KI-DEF-012 | **`UPDATE` without `WHERE`** on `tbl_driver_commission` (possibly an intended global version bump). | `Driver/driver_model.js:4508` | INT-OPS-004 |
 | KI-DEF-013 | **`UPDATE` without `WHERE`** on `tbl_promotions` (possibly an intended global version bump). | `Customer/vehicle_fare_estimations.js:244` | INT-OPS-003 |
 | KI-DEF-014 | **Broken handler** `add_parcel_business_order`: undefined `rules` object, key `'pickup_longitude;'`, reads `req.req.pickup_longitude`, inserts order data into `tbl_parcel_business_outlet` (from CLAUDE.md, still present). | `Parcel/service.js` around 100-135 | PAR-ORD-001 |
+| KI-DEF-017 | **`api_version` returns no `code` or `message`.** `common.api_version` calls back with the row only (`callback(result[0])`), so the route builds `{ code: undefined, message: undefined, data }` and the client receives `{"data":{"version":"1.0.0"}}`. Without a `tbl_api_version` row the response is `{}`. The iOS columns `ios_customer` and `ios_driver` are never returned: iOS apps receive the Play Store value. Confirmed by execution 2026-12-07. The apps may depend on this shape, so it is documented, not changed. | `config/common.js:1484-1500`; `Customer/route.js:2392`; `Driver/route.js:2440` | APP-BOOT-001, APP-BOOT-002 |
+| KI-DEF-018 | **Missing column `tbl_cms_pages.contents_bn`.** `terms_and_condition` reads `contents` only when `Accept-Language` is exactly `en` or `English`. Any other value, including `bn`, `en-US` or no header, selects `contents_bn`, which exists in neither the dump nor the bootstrap: MySQL error 1054, response code `'0'`. Confirmed by execution 2026-12-07. The REC-API-001 static column check missed it (unqualified column). Proposed minimum correction, after approval: a migration adding `contents_bn` (type to match production, probably `LONGBLOB NULL` like `contents`), applied to the bootstrap schema. | `Customer/customer_model.js:3678-3693` | APP-BOOT-005 |
+| KI-DEF-019 | **Terms responses use complaint messages, and success without content.** `terms_and_condition` returns "Complain added successfully." on success and "Failed to insert Complain." on error (keys `complain_added_success`, `complain_insert_err`). Without a `tbl_cms_pages` row id 1 it returns code `'1'` with no `data`. Confirmed by execution 2026-12-07. | `Customer/customer_model.js:3678-3693` | APP-BOOT-005 |
+| KI-DEF-020 | **Service city list varies by language.** With `Accept-Language: bn` each city is `{ id, name_bn }` instead of `{ id, name }`. For a registered locale other than `en` or `bn` (`tm`) the query string is empty and the response is code `0`. An empty list returns code `1` with "Service city not found" and no `data`, not code `2`. Confirmed for `en` and `bn` by execution 2026-12-07. | `config/common.js:1412-1431` | APP-BOOT-003, APP-BOOT-004 |
 | KI-DEF-016 | **Malformed `token` header gets no response.** `validate_token` is `async` and decrypts the header without `try/catch`; `cryptlib.decrypt` throws on input that is not valid ciphertext (checked locally). The rejection is only logged by the `unhandledRejection` handler in `server.js`, so the client waits until the gateway times out (60 s). The `api-key` header already has this protection (commit `fc0db8a`). Not executed against the running stack. | `config/common.js:127`; `server.js:174` | All session-protected endpoints |
 
 ### Suspected
@@ -80,15 +86,17 @@ Unused functions with invalid columns (not reachable from any route): `common.ge
 | KI-DEP-001 | MongoDB | The code connects to a hard-coded local MongoDB URL (`Driver/driver_model.js:3539`, `:4412`, `:4434`). The Docker stack has no MongoDB service. | DRV-AVL-004, DRV-AVL-005 |
 | KI-DEP-002 | Seed data | 82 of 87 tables are empty. 123 endpoints read at least one empty table. The P0 ride journey needs drivers with details, documents and vehicles, fare tables (`tbl_fare_with_time`, `tbl_city_wise_fare`, `tbl_price_zone_basis`, `tbl_zones_sub`), `tbl_settings`, `tbl_driver_commission`, `tbl_static_otp` and `tbl_city_wise_vehicle`. | See `DB Dependency Status` in the CSV |
 | KI-DEP-003 | Outbound network | `docker-compose-dev.yml` puts the API on an internal network with no internet access. This is a safety property: external calls fail instead of reaching production. Google Distance, routing, SMS, push, MQTT, S3, IBBL and bKash calls therefore fail locally. Whether a failure breaks the request or is ignored must be checked endpoint by endpoint. | 40 endpoints with outbound HTTP; see `API_DEPENDENCY_MAP.md` |
+| KI-DEP-005 | Terms and conditions content | `tbl_cms_pages` is empty. `terms_and_condition` needs row id 1 with `title`, `contents` (and `contents_bn` once KI-DEF-018 is resolved). The text must come from the company; it is not written by the recovery team. | APP-BOOT-005 |
 | KI-DEP-004 | Redis cache content | Vehicle lists, H3 surge zones, promotions and notifications are read from Redis. The keys are written by the Redis admin routes, which the local gateway blocks. | CUS-VEH-004, CUS-PROMO-001, CUS-NOTI-002, DRV-NOTI-002, DRV-ERN-005 and others |
 
 ## Test tooling limitations
 
 | ID | Finding | Location |
 | --- | --- | --- |
-| KI-TOOL-001 | The Postman collection never sends a `token` header. It saves `customer_token` after a successful response but has no driver session at all. | `testing/postman/DigitalRide.postman_collection.json` |
-| KI-TOOL-002 | The collection script parses every request body as JSON. The 5 `GET` endpoints and any request without a body fail in the script and are not sent. | same |
-| KI-TOOL-003 | The test script expects business code `1` on every request, so negative test cases always show a failed test. It also stores any returned `token` as `customer_token`, which would mix up driver and customer sessions. | same |
+| KI-TOOL-001 | **Resolved in REC-B00.** The Postman collection never sent a `token` header and had no driver session. | `testing/postman/DigitalRide.postman_collection.json` |
+| KI-TOOL-002 | **Resolved in REC-B00.** The collection script parsed every request body as JSON, so `GET` requests and requests without a body failed in the script. | same |
+| KI-TOOL-003 | **Resolved in REC-B00.** The test script expected business code `1` on every request and stored any returned `token` as `customer_token`. | same |
+| KI-TOOL-004 | **Postman Desktop run pending.** The REC-B00 scripts were executed with a Node.js stand-in for the Postman sandbox (no `crypto-js` or Newman is installed in this environment), against the local gateway and a local mock server. A run of the collection in Postman Desktop on the Windows development computer is still required. | `docs/API_TESTING.md` |
 
 ## Open questions for the technical lead and business owners
 
@@ -102,3 +110,6 @@ Unused functions with invalid columns (not reachable from any route): `common.ge
 | KI-Q-006 | What is the production Nginx or load-balancer configuration? Does it also block `/api/v1/redis`? |
 | KI-Q-007 | For the December demonstration: may the local stack call sandbox or real external services (Google, push, MQTT), or must they be mocked? |
 | KI-Q-008 | Are the mobile app source repositories and current builds available for screen mapping? |
+| KI-Q-009 | Where is the approved terms and conditions text (English and Bangla)? Does the production `tbl_cms_pages` have a `contents_bn` column, and of which type? |
+| KI-Q-010 | Which service cities should the demonstration database list? Locally only Dhaka (id 1) is active. |
+| KI-Q-011 | How do the apps use `api_version`: do they force an update when the store version is newer? Which versions should the demonstration database hold, and do the iOS apps need `ios_customer` / `ios_driver`? |

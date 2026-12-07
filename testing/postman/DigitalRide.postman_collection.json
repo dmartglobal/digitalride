@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "DigitalRide API",
-    "description": "Local legacy backend recovery collection. Select DigitalRide - Local environment. Configure local encryption credentials before sending requests. 01 - Register Customer generates a unique synthetic phone and email when customer_phone and customer_email are empty; the login requests reuse them. Use synthetic customer accounts only. Open Visualize to inspect decrypted responses. Not approved for production authentication.",
+    "description": "Local legacy backend recovery collection. Select the DigitalRide - Local environment and set api_key, encryption_key and encryption_iv (see docs/API_TESTING.md).\n\nFolders and request names follow the functional groups and API IDs in docs/api/API_INVENTORY.csv.\n\nEach request declares how it is tested with Postman-only X-DR-* headers (X-DR-Auth, X-DR-Expect-Code, ...). The collection scripts read them, remove them, and add the encrypted api-key and token headers. They do not change backend authorization.\n\nUse synthetic accounts only. Open Visualize to inspect decrypted, redacted responses. Not approved for production.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -13,7 +13,20 @@
       "script": {
         "type": "text/javascript",
         "exec": [
+          "// DigitalRide shared pre-request script (REC-B00).",
+          "// Request-level configuration is read from X-DR-* headers, which this script",
+          "// removes before the request is sent. See docs/API_TESTING.md.",
           "const CryptoJS = require('crypto-js');",
+          "",
+          "const AUTH_MODES = ['API_KEY_ONLY', 'CUSTOMER_SESSION', 'DRIVER_SESSION',",
+          "    'API_KEY_AND_SESSION_UNSPECIFIED', 'NO_AUTH'];",
+          "const NEGATIVES = ['MISSING_API_KEY', 'INVALID_API_KEY', 'MISSING_TOKEN',",
+          "    'INVALID_TOKEN', 'MISSING_FIELD', 'BUSINESS_ERROR'];",
+          "const BODY_MODES = ['ENCRYPTED_JSON', 'EMPTY', 'NONE', 'RAW'];",
+          "const RESPONSE_MODES = ['ENCRYPTED_JSON', 'JSON', 'HTML', 'TEXT', 'EMPTY', 'REDIRECT', 'ANY'];",
+          "const CONFIG_HEADERS = ['X-DR-Auth', 'X-DR-Session', 'X-DR-Negative', 'X-DR-Body',",
+          "    'X-DR-Response', 'X-DR-Expect-Status', 'X-DR-Expect-Code',",
+          "    'X-DR-Expect-Code-Type', 'X-DR-Save-Session', 'X-DR-Language'];",
           "",
           "function deriveKey(value) {",
           "    return CryptoJS.enc.Utf8.parse(",
@@ -50,11 +63,78 @@
           "    return value;",
           "}",
           "",
+          "function configHeader(name) {",
+          "    const header = pm.request.headers.get(name);",
+          "    return (typeof header === 'string' && header.trim() !== '') ?",
+          "        pm.variables.replaceIn(header).trim() : '';",
+          "}",
+          "",
+          "function oneOf(name, value, allowed) {",
+          "    if (value !== '' && allowed.indexOf(value) === -1) {",
+          "        throw new Error(name + ' must be one of: ' + allowed.join(', ') + ' (got \"' + value + '\").');",
+          "    }",
+          "    return value;",
+          "}",
+          "",
           "try {",
+          "    // ---- Request-level configuration ----",
+          "    const auth = oneOf('X-DR-Auth', configHeader('X-DR-Auth'), AUTH_MODES);",
+          "    let session = oneOf('X-DR-Session', configHeader('X-DR-Session').toLowerCase(), ['customer', 'driver']);",
+          "    const negative = oneOf('X-DR-Negative', configHeader('X-DR-Negative'), NEGATIVES);",
+          "    const method = pm.request.method.toUpperCase();",
+          "    const bodyMode = oneOf('X-DR-Body', configHeader('X-DR-Body') ||",
+          "        (method === 'GET' ? 'NONE' : 'ENCRYPTED_JSON'), BODY_MODES);",
+          "    const responseMode = oneOf('X-DR-Response', configHeader('X-DR-Response') || 'ENCRYPTED_JSON', RESPONSE_MODES);",
+          "    const saveSession = oneOf('X-DR-Save-Session', configHeader('X-DR-Save-Session').toLowerCase(), ['customer', 'driver']);",
+          "    const language = configHeader('X-DR-Language');",
+          "    const expectCodeType = oneOf('X-DR-Expect-Code-Type', configHeader('X-DR-Expect-Code-Type'), ['string', 'number']);",
+          "    const authNegative = ['MISSING_API_KEY', 'INVALID_API_KEY', 'MISSING_TOKEN', 'INVALID_TOKEN'].indexOf(negative) !== -1;",
+          "",
+          "    if (auth === '') {",
+          "        throw new Error('Set the X-DR-Auth header on this request to one of: ' + AUTH_MODES.join(', ') + '.');",
+          "    }",
+          "",
+          "    if (auth === 'CUSTOMER_SESSION') { session = 'customer'; }",
+          "    if (auth === 'DRIVER_SESSION') { session = 'driver'; }",
+          "    if (auth === 'API_KEY_AND_SESSION_UNSPECIFIED' && session === '') {",
+          "        throw new Error('The intended caller of this endpoint is unclear. Set X-DR-Session to customer or driver.');",
+          "    }",
+          "    if ((auth === 'API_KEY_ONLY' || auth === 'NO_AUTH') && session !== '') {",
+          "        throw new Error('X-DR-Session applies only to session requests.');",
+          "    }",
+          "    if ((negative === 'MISSING_TOKEN' || negative === 'INVALID_TOKEN') && session === '') {",
+          "        throw new Error(negative + ' applies only to session requests.');",
+          "    }",
+          "    if (auth === 'NO_AUTH' && authNegative) {",
+          "        throw new Error(negative + ' does not apply to NO_AUTH requests.');",
+          "    }",
+          "    if (saveSession !== '' && negative !== '') {",
+          "        throw new Error('Negative tests never save a session (remove X-DR-Save-Session).');",
+          "    }",
+          "",
+          "    const expectStatus = configHeader('X-DR-Expect-Status') ||",
+          "        (authNegative ? '401' : responseMode === 'REDIRECT' ? '302' : '200');",
+          "    let expectCode = configHeader('X-DR-Expect-Code');",
+          "    if (expectCode === '') {",
+          "        if (authNegative) { expectCode = '-1'; }",
+          "        else if (negative === 'MISSING_FIELD') { expectCode = '0'; }",
+          "        else if (negative === 'BUSINESS_ERROR') {",
+          "            throw new Error('BUSINESS_ERROR tests must set X-DR-Expect-Code.');",
+          "        }",
+          "        else if (responseMode === 'ENCRYPTED_JSON' || responseMode === 'JSON') { expectCode = '1'; }",
+          "        else { expectCode = 'ANY'; }",
+          "    }",
+          "",
+          "    // ---- Environment and safety checks ----",
           "    const baseUrl = requireEnvironment('base_url');",
           "",
           "    if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1):\\d+\\/api\\/v1\\/?$/.test(baseUrl)) {",
           "        throw new Error('This recovery collection is restricted to localhost.');",
+          "    }",
+          "",
+          "    const url = pm.variables.replaceIn(pm.request.url.toString());",
+          "    if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1):\\d+(\\/|$)/.test(url)) {",
+          "        throw new Error('This recovery collection only sends requests to localhost.');",
           "    }",
           "",
           "    const key = requireEnvironment('encryption_key');",
@@ -75,10 +155,11 @@
           "        throw new Error('Legacy encryption compatibility check failed.');",
           "    }",
           "",
-          "    // Registration with an empty identity: generate a unique synthetic",
-          "    // customer and keep it in the environment for the login requests.",
-          "    // Clear customer_phone and customer_email to register another one.",
-          "    if (/\\/customer\\/signup\\/?$/.test(pm.request.url.toString())) {",
+          "    // ---- Synthetic identity for customer registration ----",
+          "    // With an empty identity, generate a unique synthetic customer and keep it",
+          "    // in the environment for the login requests. Clear customer_phone and",
+          "    // customer_email to register another one.",
+          "    if (saveSession === 'customer' && /\\/customer\\/signup\\/?$/.test(url)) {",
           "        const stamp = Date.now().toString().slice(-8);",
           "",
           "        if (!pm.environment.get('customer_phone')) {",
@@ -91,39 +172,113 @@
           "        }",
           "    }",
           "",
-          "    const rawBody = pm.variables.replaceIn(pm.request.body.raw);",
-          "    const payload = JSON.parse(rawBody);",
-          "",
-          "    for (const [name, value] of Object.entries(payload)) {",
-          "        if (typeof value === 'string' &&",
-          "            (value.trim() === '' || /\\{\\{[^}]+\\}\\}/.test(value))) {",
-          "            throw new Error('Missing request value: ' + name +",
-          "                '. Set it in the environment, or run 01 - Register Customer first.');",
+          "    // ---- Session token (resolved before anything is sent) ----",
+          "    let token = '';",
+          "    if (session !== '' && negative !== 'MISSING_TOKEN' && negative !== 'INVALID_TOKEN') {",
+          "        token = pm.environment.get(session + '_token') || '';",
+          "        if (token === '') {",
+          "            throw new Error('No ' + session + ' session. Run the ' + session +",
+          "                ' login request first (' + (session === 'customer' ? 'CUS-AUTH-005' : 'DRV-AUTH-005') + ').');",
           "        }",
           "    }",
           "",
-          "    if (payload.email && !payload.email.endsWith('.test')) {",
-          "        throw new Error('Use a synthetic .test email address.');",
+          "    // ---- Body ----",
+          "    const rawBody = (pm.request.body && pm.request.body.raw) ?",
+          "        pm.variables.replaceIn(pm.request.body.raw) : '';",
+          "    let sendBody = null;",
+          "",
+          "    if (bodyMode === 'ENCRYPTED_JSON') {",
+          "        const payload = JSON.parse(rawBody.trim() === '' ? '{}' : rawBody);",
+          "",
+          "        if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {",
+          "            throw new Error('ENCRYPTED_JSON requests need a JSON object body.');",
+          "        }",
+          "",
+          "        for (const [name, value] of Object.entries(payload)) {",
+          "            if (typeof value !== 'string') { continue; }",
+          "            if (/\\{\\{[^}]+\\}\\}/.test(value)) {",
+          "                throw new Error('Missing request value: ' + name +",
+          "                    '. Set it in the environment, or run CUS-AUTH-004 - Register Customer first.');",
+          "            }",
+          "            if (value.trim() === '' && negative !== 'MISSING_FIELD' && negative !== 'BUSINESS_ERROR') {",
+          "                throw new Error('Missing request value: ' + name +",
+          "                    '. Set it in the environment, or run CUS-AUTH-004 - Register Customer first.');",
+          "            }",
+          "        }",
+          "",
+          "        if (typeof payload.email === 'string' && payload.email !== '' && !payload.email.endsWith('.test')) {",
+          "            throw new Error('Use a synthetic .test email address.');",
+          "        }",
+          "",
+          "        sendBody = encrypt(JSON.stringify(payload), key, iv);",
+          "    }",
+          "    else if (bodyMode === 'RAW') {",
+          "        if (/\\{\\{[^}]+\\}\\}/.test(rawBody)) {",
+          "            throw new Error('Unresolved variable in the request body.');",
+          "        }",
+          "        sendBody = rawBody;",
+          "    }",
+          "    else {",
+          "        sendBody = '';",
           "    }",
           "",
-          "    pm.request.headers.upsert({",
-          "        key: 'Content-Type',",
-          "        value: 'text/plain'",
-          "    });",
+          "    // ---- Headers ----",
+          "    // Remove the Postman-only configuration headers and any token or api-key",
+          "    // header left on the request, so nothing stale is sent.",
+          "    for (const name of CONFIG_HEADERS.concat(['token', 'api-key'])) {",
+          "        pm.request.headers.remove(name);",
+          "    }",
           "",
-          "    pm.request.headers.upsert({",
-          "        key: 'api-key',",
-          "        value: encrypt(apiKey, key, iv)",
-          "    });",
+          "    if (bodyMode === 'ENCRYPTED_JSON' || bodyMode === 'EMPTY') {",
+          "        pm.request.headers.upsert({ key: 'Content-Type', value: 'text/plain' });",
+          "    }",
+          "    else if (bodyMode === 'NONE') {",
+          "        pm.request.headers.remove('Content-Type');",
+          "    }",
           "",
-          "    pm.request.headers.upsert({",
-          "        key: 'Accept-Language',",
-          "        value: 'en'",
-          "    });",
+          "    if (language === 'NONE') {",
+          "        pm.request.headers.remove('Accept-Language');",
+          "    }",
+          "    else if (language !== '') {",
+          "        pm.request.headers.upsert({ key: 'Accept-Language', value: language });",
+          "    }",
+          "    else if (!pm.request.headers.get('Accept-Language')) {",
+          "        pm.request.headers.upsert({ key: 'Accept-Language', value: 'en' });",
+          "    }",
           "",
-          "    pm.request.body.update(",
-          "        encrypt(JSON.stringify(payload), key, iv)",
-          "    );",
+          "    if (auth !== 'NO_AUTH' && negative !== 'MISSING_API_KEY') {",
+          "        pm.request.headers.upsert({",
+          "            key: 'api-key',",
+          "            value: negative === 'INVALID_API_KEY' ?",
+          "                encrypt('invalid-postman-api-key-' + Date.now(), key, iv) :",
+          "                encrypt(apiKey, key, iv)",
+          "        });",
+          "    }",
+          "",
+          "    if (session !== '' && negative !== 'MISSING_TOKEN') {",
+          "        pm.request.headers.upsert({",
+          "            key: 'token',",
+          "            // A well-formed but unknown token: malformed ciphertext gets no",
+          "            // response from the backend (KI-DEF-016).",
+          "            value: negative === 'INVALID_TOKEN' ?",
+          "                encrypt('invalid-postman-token-' + Date.now(), key, iv) :",
+          "                encrypt(token, key, iv)",
+          "        });",
+          "    }",
+          "",
+          "    pm.request.body.update(sendBody);",
+          "",
+          "    // ---- Hand the configuration to the test script ----",
+          "    // Local variables are set for every request so no value carries over.",
+          "    pm.variables.set('dr_auth', auth);",
+          "    pm.variables.set('dr_session', session);",
+          "    pm.variables.set('dr_negative', negative);",
+          "    pm.variables.set('dr_response_mode', responseMode);",
+          "    pm.variables.set('dr_expect_status', expectStatus);",
+          "    pm.variables.set('dr_expect_code', expectCode);",
+          "    pm.variables.set('dr_expect_code_type', expectCodeType);",
+          "    pm.variables.set('dr_save_session', saveSession);",
+          "    pm.variables.set('dr_response', '');",
           "",
           "} catch (error) {",
           "    console.error('DigitalRide request preparation failed:', error.message);",
@@ -138,102 +293,196 @@
       "script": {
         "type": "text/javascript",
         "exec": [
+          "// DigitalRide shared test script (REC-B00).",
+          "// Decrypts the response, checks HTTP status and business code against the",
+          "// request's expectations, stores a session only for designated login and",
+          "// signup requests, and shows a redacted response in Visualize.",
           "const CryptoJS = require('crypto-js');",
           "",
-          "const key = CryptoJS.enc.Utf8.parse(",
-          "    CryptoJS.SHA256(",
-          "        pm.environment.get('encryption_key')",
-          "    ).toString(CryptoJS.enc.Hex).substring(0, 32)",
-          ");",
+          "const responseMode = pm.variables.get('dr_response_mode') || 'ENCRYPTED_JSON';",
+          "const expectStatus = pm.variables.get('dr_expect_status') || '200';",
+          "const expectCode = pm.variables.get('dr_expect_code') || '1';",
+          "const expectCodeType = pm.variables.get('dr_expect_code_type') || '';",
+          "const saveSession = pm.variables.get('dr_save_session') || '';",
+          "const authMode = pm.variables.get('dr_auth') || '';",
+          "const negative = pm.variables.get('dr_negative') || '';",
           "",
-          "const iv = CryptoJS.enc.Utf8.parse(",
-          "    pm.environment.get('encryption_iv')",
-          ");",
-          "",
-          "pm.test('HTTP status is 200', function () {",
-          "    pm.response.to.have.status(200);",
-          "});",
-          "",
-          "const encrypted = pm.response.json();",
-          "",
-          "if (typeof encrypted !== 'string') {",
-          "    throw new Error('Expected an encrypted JSON string response.');",
+          "function decrypt(cipherText) {",
+          "    const key = CryptoJS.enc.Utf8.parse(",
+          "        CryptoJS.SHA256(pm.environment.get('encryption_key'))",
+          "            .toString(CryptoJS.enc.Hex).substring(0, 32)",
+          "    );",
+          "    return CryptoJS.AES.decrypt(",
+          "        cipherText,",
+          "        key,",
+          "        {",
+          "            iv: CryptoJS.enc.Utf8.parse(pm.environment.get('encryption_iv')),",
+          "            mode: CryptoJS.mode.CBC,",
+          "            padding: CryptoJS.pad.Pkcs7",
+          "        }",
+          "    ).toString(CryptoJS.enc.Utf8);",
           "}",
           "",
-          "const decrypted = CryptoJS.AES.decrypt(",
-          "    encrypted,",
-          "    key,",
-          "    {",
-          "        iv: iv,",
-          "        mode: CryptoJS.mode.CBC,",
-          "        padding: CryptoJS.pad.Pkcs7",
+          "// Never display credentials, session tokens, OTPs or payment details;",
+          "// partly mask contact details and names.",
+          "const SECRET_KEY = /password|passcode|^pass$|token|secret|api[-_]?key|otp|^pin$|card|account_?(no|num|number)|bank_?account|payment_account|bkash|nagad|nid|licen[cs]e_?(no|num|number)/i;",
+          "const PARTIAL_KEY = /phone|mobile|email|^(first|last|full|user|customer|driver|owner|receiver|sender|contact)_?name$/i;",
+          "// A plain \"name\" is masked only beside contact details (a person, not a city).",
+          "const CONTACT_KEY = /phone|mobile|email/i;",
+          "",
+          "function mask(value) {",
+          "    const text = String(value);",
+          "    if (text.indexOf('@') > 0) { return text.charAt(0) + '***' + text.slice(text.indexOf('@')); }",
+          "    return text.length <= 4 ? '***' : text.slice(0, 2) + '***' + text.slice(-2);",
+          "}",
+          "",
+          "function redact(value, keyName) {",
+          "    if (Array.isArray(value)) { return value.map(item => redact(item, keyName)); }",
+          "    if (value !== null && typeof value === 'object') {",
+          "        const copy = {};",
+          "        const person = Object.keys(value).some(k => CONTACT_KEY.test(k));",
+          "        for (const [k, v] of Object.entries(value)) {",
+          "            copy[k] = (person && k === 'name' && v) ? mask(v) : redact(v, k);",
+          "        }",
+          "        return copy;",
           "    }",
-          ").toString(CryptoJS.enc.Utf8);",
+          "    if (keyName && value !== null && value !== '' && typeof value !== 'boolean') {",
+          "        if (SECRET_KEY.test(keyName)) { return '[REDACTED]'; }",
+          "        if (PARTIAL_KEY.test(keyName)) { return mask(value); }",
+          "    }",
+          "    return value;",
+          "}",
           "",
-          "const response = JSON.parse(decrypted);",
+          "const raw = pm.response.text();",
+          "const contentType = (pm.response.headers.get('Content-Type') || '').toLowerCase();",
+          "let response = null;",
+          "let note = '';",
           "",
-          "pm.test('Response decrypted successfully', function () {",
-          "    pm.expect(response).to.be.an('object');",
-          "    pm.expect(response).to.have.property('code');",
-          "    pm.expect(response).to.have.property('message');",
+          "pm.test('HTTP status is ' + expectStatus, function () {",
+          "    pm.expect(String(pm.response.code)).to.eql(expectStatus);",
           "});",
           "",
-          "pm.test('Business operation successful', function () {",
-          "    pm.expect(String(response.code)).to.eql('1');",
-          "});",
+          "// ---- Parse according to the expected response format ----",
+          "if (responseMode === 'ENCRYPTED_JSON' || (responseMode === 'ANY' && /^\"[A-Za-z0-9+\\/=]+\"$/.test(raw.trim()))) {",
+          "    let cipher = null;",
+          "    try { cipher = JSON.parse(raw); } catch (e) { cipher = null; }",
           "",
-          "if (pm.response.code === 200 && String(response.code) === '1') {",
-          "    pm.test('Customer identity and session returned', function () {",
-          "        pm.expect(response.data).to.be.an('object');",
-          "        pm.expect(response.data.id).to.exist;",
-          "        pm.expect(response.data.token).to.be.a('string').and.not.empty;",
+          "    pm.test('Response is an encrypted JSON string', function () {",
+          "        pm.expect(cipher, 'response body: ' + raw.slice(0, 80)).to.be.a('string');",
           "    });",
           "",
-          "    if (response.data &&",
-          "        response.data.id != null &&",
-          "        typeof response.data.token === 'string' &&",
-          "        response.data.token.length > 0) {",
+          "    if (typeof cipher === 'string') {",
+          "        try { response = JSON.parse(decrypt(cipher)); } catch (e) { response = null; }",
+          "        pm.test('Response decrypted successfully', function () {",
+          "            pm.expect(response).to.be.an('object');",
+          "        });",
+          "    }",
+          "}",
+          "else if (responseMode === 'JSON' || (responseMode === 'ANY' && contentType.indexOf('json') !== -1)) {",
+          "    try { response = JSON.parse(raw); } catch (e) { response = null; }",
+          "    pm.test('Response is JSON', function () {",
+          "        pm.expect(response).to.not.equal(null);",
+          "    });",
+          "}",
+          "else if (responseMode === 'HTML') {",
+          "    pm.test('Response is HTML', function () {",
+          "        pm.expect(contentType).to.include('text/html');",
+          "    });",
+          "    note = 'HTML response, ' + raw.length + ' characters.';",
+          "}",
+          "else if (responseMode === 'EMPTY') {",
+          "    pm.test('Response body is empty', function () {",
+          "        pm.expect(raw).to.eql('');",
+          "    });",
+          "}",
+          "else if (responseMode === 'REDIRECT') {",
+          "    pm.test('Response is a redirect with a Location header', function () {",
+          "        pm.expect(pm.response.code).to.be.within(300, 399);",
+          "        pm.expect(pm.response.headers.get('Location')).to.be.a('string');",
+          "    });",
+          "    note = 'Redirect to ' + (pm.response.headers.get('Location') || '(none)');",
+          "}",
+          "else {",
+          "    note = 'Plain response, ' + raw.length + ' characters.';",
+          "}",
           "",
-          "        pm.environment.set('customer_id', String(response.data.id));",
-          "        pm.environment.set('customer_token', response.data.token);",
+          "// ---- Business code ----",
+          "const hasCode = response !== null && typeof response === 'object' && 'code' in response;",
+          "const codeType = hasCode ? typeof response.code : 'absent';",
+          "",
+          "if (response !== null && typeof response === 'object' && expectCode !== 'ANY') {",
+          "    if (expectCode === 'NONE') {",
+          "        pm.test('Response has no business code (existing contract)', function () {",
+          "            pm.expect(hasCode).to.eql(false);",
+          "        });",
+          "    }",
+          "    else {",
+          "        const allowed = expectCode.split(',').map(c => c.trim());",
+          "        pm.test('Business code is ' + allowed.join(' or '), function () {",
+          "            pm.expect(hasCode, 'response has no code').to.eql(true);",
+          "            pm.expect(allowed).to.include(String(response.code));",
+          "        });",
           "    }",
           "}",
           "",
-          "const display = JSON.parse(JSON.stringify(response));",
+          "if (expectCodeType !== '' && hasCode) {",
+          "    pm.test('Business code is a ' + expectCodeType, function () {",
+          "        pm.expect(codeType).to.eql(expectCodeType);",
+          "    });",
+          "}",
           "",
-          "if (display.data && typeof display.data === 'object') {",
-          "    for (const field of ['password', 'token', 'device_token']) {",
-          "        if (field in display.data) {",
-          "            display.data[field] = '[REDACTED]';",
-          "        }",
+          "// ---- Session: only designated signup and login requests store a token ----",
+          "if (saveSession !== '') {",
+          "    const path = pm.variables.replaceIn(pm.request.url.toString());",
+          "    const success = pm.response.code === 200 && hasCode && String(response.code) === '1';",
+          "    const data = response && response.data;",
+          "",
+          "    pm.test(saveSession + ' session returned', function () {",
+          "        pm.expect(path, 'session role must match the endpoint').to.include('/' + saveSession + '/');",
+          "        pm.expect(success, 'business code 1').to.eql(true);",
+          "        pm.expect(data).to.be.an('object');",
+          "        pm.expect(data.id).to.exist;",
+          "        pm.expect(data.token).to.be.a('string').and.not.empty;",
+          "    });",
+          "",
+          "    if (success && path.indexOf('/' + saveSession + '/') !== -1 && data && data.id != null &&",
+          "        typeof data.token === 'string' && data.token.length > 0) {",
+          "        pm.environment.set(saveSession + '_id', String(data.id));",
+          "        pm.environment.set(saveSession + '_token', data.token);",
           "    }",
           "}",
           "",
+          "// Request-level tests can read the decrypted response from this local variable.",
+          "pm.variables.set('dr_response', response === null ? '' : JSON.stringify(response));",
+          "",
+          "// ---- Visualize (redacted) ----",
           "pm.visualizer.set(",
           "    `<style>",
-          "        body {",
-          "            font-family: Arial, sans-serif;",
-          "            padding: 20px;",
-          "        }",
-          "        h2 {",
-          "            color: #167d69;",
-          "        }",
-          "        pre {",
-          "            background: #f3f4f6;",
-          "            padding: 18px;",
-          "            border-radius: 8px;",
-          "            white-space: pre-wrap;",
-          "            overflow-wrap: anywhere;",
-          "        }",
+          "        body { font-family: Arial, sans-serif; padding: 20px; }",
+          "        h2 { color: #167d69; }",
+          "        td { padding: 2px 12px 2px 0; }",
+          "        pre { background: #f3f4f6; padding: 18px; border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }",
           "    </style>",
           "    <h2>DigitalRide - Decrypted Response</h2>",
-          "    <p>HTTP Status: {{status}}</p>",
-          "    <p>Business Code: {{code}}</p>",
+          "    <table>",
+          "        <tr><td>HTTP status</td><td>{{status}} (expected {{expectStatus}})</td></tr>",
+          "        <tr><td>Business code</td><td>{{code}} ({{codeType}}; expected {{expectCode}})</td></tr>",
+          "        <tr><td>Authentication</td><td>{{auth}} {{negative}}</td></tr>",
+          "        <tr><td>Response format</td><td>{{mode}}</td></tr>",
+          "    </table>",
+          "    <p>{{note}}</p>",
           "    <pre>{{response}}</pre>`,",
           "    {",
           "        status: pm.response.code,",
-          "        code: String(response.code),",
-          "        response: JSON.stringify(display, null, 2)",
+          "        expectStatus: expectStatus,",
+          "        code: hasCode ? String(response.code) : '(none)',",
+          "        codeType: codeType,",
+          "        expectCode: expectCode,",
+          "        auth: authMode,",
+          "        negative: negative,",
+          "        mode: responseMode,",
+          "        note: note,",
+          "        response: response === null ? '' : JSON.stringify(redact(response), null, 2)",
           "    }",
           ");"
         ]
@@ -242,77 +491,121 @@
   ],
   "item": [
     {
-      "name": "Customer Authentication",
+      "name": "00 — Application Bootstrap and Shared Services",
+      "description": "REC-B01. Public endpoints both apps call before sign-in.",
       "item": [
         {
-          "name": "01 - Register Customer",
+          "name": "APP-BOOT-001 — Customer API Version",
           "request": {
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "text/plain",
-                "type": "text"
+                "key": "X-DR-Auth",
+                "value": "API_KEY_ONLY",
+                "type": "text",
+                "description": "Postman test configuration; removed before sending"
               },
               {
-                "key": "Accept-Language",
-                "value": "en",
-                "type": "text"
+                "key": "X-DR-Expect-Code",
+                "value": "NONE",
+                "type": "text",
+                "description": "Postman test configuration; removed before sending"
               }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"name\": \"{{customer_name}}\",\n    \"email\": \"{{customer_email}}\",\n    \"country_code\": \"{{customer_country_code}}\",\n    \"phone\": \"{{customer_phone}}\",\n    \"device_type\": \"{{device_type}}\",\n    \"device_token\": \"{{device_token}}\",\n    \"device_name\": \"{{device_name}}\",\n    \"os_version\": \"{{os_version}}\",\n    \"uuid\": \"{{device_uuid}}\"\n}",
+              "raw": "{}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             },
-            "url": "{{base_url}}/customer/signup",
-            "description": "Register a new synthetic customer. Use a unique test email and phone number."
+            "url": "{{base_url}}/customer/api_version",
+            "description": "Public. Returns the current customer app version from tbl_api_version.customer_play_store. The existing response has no code or message, only data.version. Contract: docs/api/contracts/application-bootstrap/APP-BOOT-001.md"
           },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = JSON.parse(pm.variables.get('dr_response') || 'null');",
+                  "pm.test('data.version is a version string', function () {",
+                  "    pm.expect(r).to.be.an('object');",
+                  "    pm.expect(r.data).to.be.an('object');",
+                  "    pm.expect(r.data.version).to.be.a('string').and.match(/^\\d+(\\.\\d+)*$/);",
+                  "});"
+                ]
+              }
+            }
+          ],
           "response": []
         },
         {
-          "name": "02 - Login with Phone",
+          "name": "APP-BOOT-002 — Driver API Version",
           "request": {
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "text/plain",
-                "type": "text"
+                "key": "X-DR-Auth",
+                "value": "API_KEY_ONLY",
+                "type": "text",
+                "description": "Postman test configuration; removed before sending"
               },
               {
-                "key": "Accept-Language",
-                "value": "en",
-                "type": "text"
+                "key": "X-DR-Expect-Code",
+                "value": "NONE",
+                "type": "text",
+                "description": "Postman test configuration; removed before sending"
               }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"country_code\": \"{{customer_country_code}}\",\n    \"phone\": \"{{customer_phone}}\",\n    \"device_type\": \"{{device_type}}\",\n    \"device_token\": \"{{device_token}}\",\n    \"device_name\": \"{{device_name}}\",\n    \"os_version\": \"{{os_version}}\",\n    \"uuid\": \"{{device_uuid}}\"\n}",
+              "raw": "{}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             },
-            "url": "{{base_url}}/customer/login",
-            "description": "Login using the registered synthetic customer phone."
+            "url": "{{base_url}}/driver/api_version",
+            "description": "Public. Returns the current driver app version from tbl_api_version.driver_play_store. The existing response has no code or message, only data.version. Contract: docs/api/contracts/application-bootstrap/APP-BOOT-002.md"
           },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = JSON.parse(pm.variables.get('dr_response') || 'null');",
+                  "pm.test('data.version is a version string', function () {",
+                  "    pm.expect(r).to.be.an('object');",
+                  "    pm.expect(r.data).to.be.an('object');",
+                  "    pm.expect(r.data.version).to.be.a('string').and.match(/^\\d+(\\.\\d+)*$/);",
+                  "});"
+                ]
+              }
+            }
+          ],
           "response": []
         },
         {
-          "name": "03 - Login with Email",
+          "name": "APP-BOOT-003 — Customer Service City List",
           "request": {
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "text/plain",
-                "type": "text"
+                "key": "X-DR-Auth",
+                "value": "API_KEY_ONLY",
+                "type": "text",
+                "description": "Postman test configuration; removed before sending"
+              },
+              {
+                "key": "X-DR-Expect-Code-Type",
+                "value": "number",
+                "type": "text",
+                "description": "Postman test configuration; removed before sending"
               },
               {
                 "key": "Accept-Language",
@@ -322,17 +615,869 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"email\": \"{{customer_email}}\",\n    \"device_type\": \"{{device_type}}\",\n    \"device_token\": \"{{device_token}}\",\n    \"device_name\": \"{{device_name}}\",\n    \"os_version\": \"{{os_version}}\",\n    \"uuid\": \"{{device_uuid}}\"\n}",
+              "raw": "{}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             },
-            "url": "{{base_url}}/customer/login",
-            "description": "Login using the registered synthetic customer email."
+            "url": "{{base_url}}/customer/get_service_city_list",
+            "description": "Public. Lists active service cities (tbl_city) as id and name. Contract: docs/api/contracts/application-bootstrap/APP-BOOT-003.md"
           },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = JSON.parse(pm.variables.get('dr_response') || 'null');",
+                  "pm.test('data lists active service cities with id and name', function () {",
+                  "    pm.expect(r.data).to.be.an('array').and.not.empty;",
+                  "    r.data.forEach(function (city) {",
+                  "        pm.expect(city).to.have.property('id');",
+                  "        pm.expect(city).to.have.property('name');",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ],
           "response": []
+        },
+        {
+          "name": "APP-BOOT-003 — Customer Service City List (Bangla)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-DR-Auth",
+                "value": "API_KEY_ONLY",
+                "type": "text",
+                "description": "Postman test configuration; removed before sending"
+              },
+              {
+                "key": "X-DR-Expect-Code-Type",
+                "value": "number",
+                "type": "text",
+                "description": "Postman test configuration; removed before sending"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "bn",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{base_url}}/customer/get_service_city_list",
+            "description": "Public. With Accept-Language bn the list returns id and name_bn (not name). Contract: docs/api/contracts/application-bootstrap/APP-BOOT-003.md"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = JSON.parse(pm.variables.get('dr_response') || 'null');",
+                  "pm.test('data lists active service cities with id and name_bn', function () {",
+                  "    pm.expect(r.data).to.be.an('array').and.not.empty;",
+                  "    r.data.forEach(function (city) {",
+                  "        pm.expect(city).to.have.property('id');",
+                  "        pm.expect(city).to.have.property('name_bn');",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "APP-BOOT-004 — Driver Service City List",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-DR-Auth",
+                "value": "API_KEY_ONLY",
+                "type": "text",
+                "description": "Postman test configuration; removed before sending"
+              },
+              {
+                "key": "X-DR-Expect-Code-Type",
+                "value": "number",
+                "type": "text",
+                "description": "Postman test configuration; removed before sending"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{base_url}}/driver/get_service_city_list",
+            "description": "Public. Same query as APP-BOOT-003, for the driver app. Contract: docs/api/contracts/application-bootstrap/APP-BOOT-004.md"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = JSON.parse(pm.variables.get('dr_response') || 'null');",
+                  "pm.test('data lists active service cities with id and name', function () {",
+                  "    pm.expect(r.data).to.be.an('array').and.not.empty;",
+                  "    r.data.forEach(function (city) {",
+                  "        pm.expect(city).to.have.property('id');",
+                  "        pm.expect(city).to.have.property('name');",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "APP-BOOT-005 — Terms and Conditions (English)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-DR-Auth",
+                "value": "API_KEY_ONLY",
+                "type": "text",
+                "description": "Postman test configuration; removed before sending"
+              },
+              {
+                "key": "X-DR-Expect-Code-Type",
+                "value": "string",
+                "type": "text",
+                "description": "Postman test configuration; removed before sending"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{base_url}}/customer/terms_and_condition",
+            "description": "Public. Returns title and contents of tbl_cms_pages id 1. BLOCKED locally: tbl_cms_pages is empty, so the content test fails until approved terms are loaded. Contract: docs/api/contracts/application-bootstrap/APP-BOOT-005.md"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = JSON.parse(pm.variables.get('dr_response') || 'null');",
+                  "pm.test('data contains the terms title and contents', function () {",
+                  "    pm.expect(r.data, 'no terms content: tbl_cms_pages row id 1 is missing').to.be.an('object');",
+                  "    pm.expect(r.data.title).to.be.a('string').and.not.empty;",
+                  "    pm.expect(r.data.contents).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "APP-BOOT-005 — Terms and Conditions (Bangla)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-DR-Auth",
+                "value": "API_KEY_ONLY",
+                "type": "text",
+                "description": "Postman test configuration; removed before sending"
+              },
+              {
+                "key": "X-DR-Expect-Code-Type",
+                "value": "string",
+                "type": "text",
+                "description": "Postman test configuration; removed before sending"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "bn",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{base_url}}/customer/terms_and_condition",
+            "description": "Public. Any Accept-Language other than en or English reads tbl_cms_pages.contents_bn. BLOCKED: that column does not exist, so the backend returns code 0 (KI-DEF-018). Contract: docs/api/contracts/application-bootstrap/APP-BOOT-005.md"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = JSON.parse(pm.variables.get('dr_response') || 'null');",
+                  "pm.test('data contains the terms title and contents', function () {",
+                  "    pm.expect(r.data, 'no terms content: tbl_cms_pages row id 1 is missing').to.be.an('object');",
+                  "    pm.expect(r.data.title).to.be.a('string').and.not.empty;",
+                  "    pm.expect(r.data.contents).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Negative",
+          "item": [
+            {
+              "name": "APP-BOOT-001 — Customer API Version — Missing API Key",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-DR-Auth",
+                    "value": "API_KEY_ONLY",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "X-DR-Negative",
+                    "value": "MISSING_API_KEY",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{base_url}}/customer/api_version",
+                "description": "Expected: HTTP 401, code -1, \"Invalid api-key\"."
+              },
+              "response": []
+            },
+            {
+              "name": "APP-BOOT-001 — Customer API Version — Invalid API Key",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-DR-Auth",
+                    "value": "API_KEY_ONLY",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "X-DR-Negative",
+                    "value": "INVALID_API_KEY",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{base_url}}/customer/api_version",
+                "description": "Expected: HTTP 401, code -1, \"Invalid api-key\"."
+              },
+              "response": []
+            },
+            {
+              "name": "APP-BOOT-002 — Driver API Version — Missing API Key",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-DR-Auth",
+                    "value": "API_KEY_ONLY",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "X-DR-Negative",
+                    "value": "MISSING_API_KEY",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{base_url}}/driver/api_version",
+                "description": "Expected: HTTP 401, code -1, \"Invalid api-key\"."
+              },
+              "response": []
+            },
+            {
+              "name": "APP-BOOT-002 — Driver API Version — Invalid API Key",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-DR-Auth",
+                    "value": "API_KEY_ONLY",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "X-DR-Negative",
+                    "value": "INVALID_API_KEY",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{base_url}}/driver/api_version",
+                "description": "Expected: HTTP 401, code -1, \"Invalid api-key\"."
+              },
+              "response": []
+            },
+            {
+              "name": "APP-BOOT-003 — Customer Service City List — Missing API Key",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-DR-Auth",
+                    "value": "API_KEY_ONLY",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "X-DR-Negative",
+                    "value": "MISSING_API_KEY",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{base_url}}/customer/get_service_city_list",
+                "description": "Expected: HTTP 401, code -1, \"Invalid api-key\"."
+              },
+              "response": []
+            },
+            {
+              "name": "APP-BOOT-003 — Customer Service City List — Invalid API Key",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-DR-Auth",
+                    "value": "API_KEY_ONLY",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "X-DR-Negative",
+                    "value": "INVALID_API_KEY",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{base_url}}/customer/get_service_city_list",
+                "description": "Expected: HTTP 401, code -1, \"Invalid api-key\"."
+              },
+              "response": []
+            },
+            {
+              "name": "APP-BOOT-004 — Driver Service City List — Missing API Key",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-DR-Auth",
+                    "value": "API_KEY_ONLY",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "X-DR-Negative",
+                    "value": "MISSING_API_KEY",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{base_url}}/driver/get_service_city_list",
+                "description": "Expected: HTTP 401, code -1, \"Invalid api-key\"."
+              },
+              "response": []
+            },
+            {
+              "name": "APP-BOOT-004 — Driver Service City List — Invalid API Key",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-DR-Auth",
+                    "value": "API_KEY_ONLY",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "X-DR-Negative",
+                    "value": "INVALID_API_KEY",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{base_url}}/driver/get_service_city_list",
+                "description": "Expected: HTTP 401, code -1, \"Invalid api-key\"."
+              },
+              "response": []
+            },
+            {
+              "name": "APP-BOOT-005 — Terms and Conditions — Missing API Key",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-DR-Auth",
+                    "value": "API_KEY_ONLY",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "X-DR-Negative",
+                    "value": "MISSING_API_KEY",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{base_url}}/customer/terms_and_condition",
+                "description": "Expected: HTTP 401, code -1, \"Invalid api-key\"."
+              },
+              "response": []
+            },
+            {
+              "name": "APP-BOOT-005 — Terms and Conditions — Invalid API Key",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-DR-Auth",
+                    "value": "API_KEY_ONLY",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "X-DR-Negative",
+                    "value": "INVALID_API_KEY",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{base_url}}/customer/terms_and_condition",
+                "description": "Expected: HTTP 401, code -1, \"Invalid api-key\"."
+              },
+              "response": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01 — Customer APIs",
+      "item": [
+        {
+          "name": "01.01 — Customer: Authentication and Registration",
+          "description": "REC-B02. Signup and login are backend-verified; OTP, verification and referral requests follow in REC-B02.",
+          "item": [
+            {
+              "name": "CUS-AUTH-004 — Register Customer",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-DR-Auth",
+                    "value": "API_KEY_ONLY",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "X-DR-Save-Session",
+                    "value": "customer",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "Accept-Language",
+                    "value": "en",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"name\": \"{{customer_name}}\",\n    \"email\": \"{{customer_email}}\",\n    \"country_code\": \"{{customer_country_code}}\",\n    \"phone\": \"{{customer_phone}}\",\n    \"device_type\": \"{{device_type}}\",\n    \"device_token\": \"{{device_token}}\",\n    \"device_name\": \"{{device_name}}\",\n    \"os_version\": \"{{os_version}}\",\n    \"uuid\": \"{{device_uuid}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{base_url}}/customer/signup",
+                "description": "Register a new synthetic customer. With customer_phone and customer_email empty, a unique synthetic identity is generated. Stores customer_id and customer_token."
+              },
+              "response": []
+            },
+            {
+              "name": "CUS-AUTH-005 — Login with Phone",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-DR-Auth",
+                    "value": "API_KEY_ONLY",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "X-DR-Save-Session",
+                    "value": "customer",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "Accept-Language",
+                    "value": "en",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"country_code\": \"{{customer_country_code}}\",\n    \"phone\": \"{{customer_phone}}\",\n    \"device_type\": \"{{device_type}}\",\n    \"device_token\": \"{{device_token}}\",\n    \"device_name\": \"{{device_name}}\",\n    \"os_version\": \"{{os_version}}\",\n    \"uuid\": \"{{device_uuid}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{base_url}}/customer/login",
+                "description": "Login using the registered synthetic customer phone. Stores customer_id and customer_token (replaces the previous customer session)."
+              },
+              "response": []
+            },
+            {
+              "name": "CUS-AUTH-005 — Login with Email",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-DR-Auth",
+                    "value": "API_KEY_ONLY",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "X-DR-Save-Session",
+                    "value": "customer",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "Accept-Language",
+                    "value": "en",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"email\": \"{{customer_email}}\",\n    \"device_type\": \"{{device_type}}\",\n    \"device_token\": \"{{device_token}}\",\n    \"device_name\": \"{{device_name}}\",\n    \"os_version\": \"{{os_version}}\",\n    \"uuid\": \"{{device_uuid}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{base_url}}/customer/login",
+                "description": "Login using the registered synthetic customer email. Stores customer_id and customer_token."
+              },
+              "response": []
+            },
+            {
+              "name": "Negative",
+              "item": [
+                {
+                  "name": "CUS-AUTH-005 — Login — Missing API Key",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "API_KEY_ONLY",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "MISSING_API_KEY",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n    \"email\": \"{{customer_email}}\",\n    \"device_type\": \"{{device_type}}\",\n    \"device_token\": \"{{device_token}}\",\n    \"device_name\": \"{{device_name}}\",\n    \"os_version\": \"{{os_version}}\",\n    \"uuid\": \"{{device_uuid}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/login",
+                    "description": "Expected: HTTP 401, code -1. Run Register Customer first."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "CUS-AUTH-005 — Login — Invalid API Key",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "API_KEY_ONLY",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "INVALID_API_KEY",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n    \"email\": \"{{customer_email}}\",\n    \"device_type\": \"{{device_type}}\",\n    \"device_token\": \"{{device_token}}\",\n    \"device_name\": \"{{device_name}}\",\n    \"os_version\": \"{{os_version}}\",\n    \"uuid\": \"{{device_uuid}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/login",
+                    "description": "Expected: HTTP 401, code -1. Run Register Customer first."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "CUS-AUTH-005 — Login — Missing Device Type",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "API_KEY_ONLY",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "MISSING_FIELD",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n    \"email\": \"{{customer_email}}\",\n    \"device_token\": \"{{device_token}}\",\n    \"device_name\": \"{{device_name}}\",\n    \"os_version\": \"{{os_version}}\",\n    \"uuid\": \"{{device_uuid}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/login",
+                    "description": "device_type omitted. Expected: HTTP 200, code 0 (validation message)."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "CUS-AUTH-005 — Login — Unregistered Customer",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "API_KEY_ONLY",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "BUSINESS_ERROR",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Expect-Code",
+                        "value": "11",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n    \"email\": \"not-registered@example.test\",\n    \"device_type\": \"{{device_type}}\",\n    \"device_token\": \"{{device_token}}\",\n    \"device_name\": \"{{device_name}}\",\n    \"os_version\": \"{{os_version}}\",\n    \"uuid\": \"{{device_uuid}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/login",
+                    "description": "Expected: HTTP 200, code 11 (customer not registered)."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "CUS-AUTH-004 — Register — Missing Name",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "API_KEY_ONLY",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "MISSING_FIELD",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n    \"email\": \"missing-name@example.test\",\n    \"country_code\": \"{{customer_country_code}}\",\n    \"phone\": \"1099999999\",\n    \"device_type\": \"{{device_type}}\",\n    \"device_token\": \"{{device_token}}\",\n    \"device_name\": \"{{device_name}}\",\n    \"os_version\": \"{{os_version}}\",\n    \"uuid\": \"{{device_uuid}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/signup",
+                    "description": "name omitted. Expected: HTTP 200, code 0. No customer is created."
+                  },
+                  "response": []
+                }
+              ]
+            }
+          ]
         }
       ]
     }

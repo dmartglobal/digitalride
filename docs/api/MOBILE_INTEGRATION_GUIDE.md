@@ -88,7 +88,7 @@ APIs are released to mobile developers in the batches of `API_RECOVERY_ROADMAP.m
 
 | Batch | Customer app | Driver app | Status on 2026-12-07 |
 | --- | --- | --- | --- |
-| REC-B01 Bootstrap | `api_version`, `get_service_city_list`, `terms_and_condition` | `api_version`, `get_service_city_list` | Not started |
+| REC-B01 Bootstrap | `api_version`, `get_service_city_list`, `terms_and_condition` | `api_version`, `get_service_city_list` | Version and city list backend-verified, awaiting review; terms blocked (see `MOBILE_HANDOVER_REC-B01.md`) |
 | REC-B02 Customer authentication | OTP, verification, referral check, signup, login | | Signup and login backend-verified; awaiting review |
 | REC-B03 Customer profile and session | details, edit profile, device, location, logout | | Not started |
 | REC-B04 Driver authentication and profile | | OTP, signup, login, profile, documents, session | Not started; `driver/details` blocked (KI-DEF-001) |

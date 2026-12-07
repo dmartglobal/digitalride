@@ -64,26 +64,87 @@ refuses to send a request when a value looks like a whole
 
 Do not share populated credentials or session tokens.
 
+## Collection Structure
+
+Folders and request names follow the functional groups and API IDs
+in `docs/api/API_INVENTORY.csv`:
+
+- `00 — Application Bootstrap and Shared Services` (REC-B01):
+  APP-BOOT-001 to APP-BOOT-005, plus a `Negative` folder.
+- `01 — Customer APIs` > `01.01 — Customer: Authentication and
+  Registration`: CUS-AUTH-004 Register Customer, CUS-AUTH-005 Login
+  with Phone and Login with Email, plus a `Negative` folder.
+
+Each API's contract is in `docs/api/contracts/`.
+
+## Request Configuration (X-DR-* headers)
+
+Each request declares how it is tested with headers starting with
+`X-DR-`. They exist only in Postman: the collection scripts read
+them and remove them before the request is sent. They do not change
+backend authorization. Every request must set `X-DR-Auth`.
+
+| Header | Values | Default |
+| --- | --- | --- |
+| `X-DR-Auth` | `API_KEY_ONLY`, `CUSTOMER_SESSION`, `DRIVER_SESSION`, `API_KEY_AND_SESSION_UNSPECIFIED`, `NO_AUTH` | required |
+| `X-DR-Session` | `customer` or `driver`; required with `API_KEY_AND_SESSION_UNSPECIFIED` | none |
+| `X-DR-Negative` | `MISSING_API_KEY`, `INVALID_API_KEY`, `MISSING_TOKEN`, `INVALID_TOKEN`, `MISSING_FIELD`, `BUSINESS_ERROR` | none |
+| `X-DR-Body` | `ENCRYPTED_JSON`, `EMPTY` (zero-length body), `NONE` (no body, no Content-Type), `RAW` (sent unchanged) | `NONE` for GET, otherwise `ENCRYPTED_JSON` |
+| `X-DR-Response` | `ENCRYPTED_JSON`, `JSON`, `HTML`, `TEXT`, `EMPTY`, `REDIRECT`, `ANY` | `ENCRYPTED_JSON` |
+| `X-DR-Expect-Status` | HTTP status | `401` for API-key/token negatives, `302` for REDIRECT, else `200` |
+| `X-DR-Expect-Code` | business code, alternatives separated by commas (`1,2`), `NONE` (response has no code), `ANY` | `-1` for API-key/token negatives, `0` for MISSING_FIELD, `1` otherwise; BUSINESS_ERROR must set it |
+| `X-DR-Expect-Code-Type` | `string` or `number` | not checked |
+| `X-DR-Save-Session` | `customer` or `driver`: only on signup and login requests | none |
+| `X-DR-Language` | an `Accept-Language` value, or `NONE` to send none | the request's own header, else `en` |
+
+What the scripts add:
+
+| Auth mode | api-key | token |
+| --- | --- | --- |
+| API_KEY_ONLY | encrypted API key | removed |
+| CUSTOMER_SESSION | encrypted API key | encrypted `customer_token` |
+| DRIVER_SESSION | encrypted API key | encrypted `driver_token` |
+| API_KEY_AND_SESSION_UNSPECIFIED | encrypted API key | token of `X-DR-Session` |
+| NO_AUTH (provider callbacks) | none | none |
+
+Any `token` or `api-key` header typed on a request is removed
+first, so a stale value is never sent. If a session request has no
+stored token, the request is not sent and the Postman Console says
+which login to run, except for `MISSING_TOKEN` / `INVALID_TOKEN`
+negative tests. `INVALID_TOKEN` sends a well-formed encrypted
+unknown token (a malformed one gets no response, KI-DEF-016).
+
+The encryption is unchanged: AES-256-CBC, PKCS7, Base64, key from
+SHA-256 of `encryption_key`, the 16-byte `encryption_iv`, and the
+same compatibility check before every request. Requests may only go
+to `localhost` or `127.0.0.1`.
+
+## Sessions
+
+The environment keeps two independent sessions:
+`customer_id` / `customer_token` and `driver_id` / `driver_token`.
+A token is stored only when the request sets `X-DR-Save-Session`,
+the response is HTTP 200 with code `1` and contains `data.id` and
+`data.token`, and the URL belongs to the same role (`/customer/`
+or `/driver/`). Tokens returned by any other request are ignored.
+A customer login never changes the driver session, and the
+reverse. Each backend login replaces that user's previous token.
+
+Driver login is not recovered yet (REC-B04), so `driver_token`
+stays empty until then.
+
 ## Customer Authentication
 
-The collection provides:
-
-1. Register Customer
-2. Login with Phone
-3. Login with Email
-
-Send the requests in order. With `customer_phone` and
-`customer_email` empty (the default), Register Customer
-generates a unique synthetic identity (phone `10XXXXXXXX`,
-email `recovery+...@example.test`) and stores it in the
-environment, so both login requests use the same customer.
+Send the requests in order: CUS-AUTH-004 Register Customer, then
+the two CUS-AUTH-005 logins. With `customer_phone` and
+`customer_email` empty (the default), Register Customer generates
+a unique synthetic identity (phone `10XXXXXXXX`, email
+`recovery+...@example.test`) and stores it in the environment.
 
 To register another customer, clear `customer_phone` and
-`customer_email` and send Register Customer again. Sending it
-again without clearing them tests the duplicate case.
-
-You can also set your own values. The email must end in
-`.test`.
+`customer_email`. Sending Register again without clearing them
+tests the duplicate case. Your own values are allowed; the email
+must end in `.test`.
 
 Expected business codes (decrypted `code` field):
 
@@ -97,17 +158,44 @@ Expected business codes (decrypted `code` field):
 | Login | Customer inactive | 200 | `'3'` |
 | Any | Missing or invalid api-key | 401 | `'-1'` |
 
-The collection automatically handles:
+## Application Bootstrap (REC-B01)
 
-- Legacy AES-256-CBC request encryption
-- Encrypted API key headers
-- Response decryption
-- HTTP and business response assertions
-- Customer ID and session token extraction
+The `00` folder needs no session. Expected results on the local
+database:
 
-Keep Content-Type as text/plain.
+| Request | HTTP | code | Result today |
+| --- | --- | --- | --- |
+| APP-BOOT-001/002 API Version | 200 | none (only `data.version`) | Pass |
+| APP-BOOT-003/004 Service City List | 200 | `1` (number) | Pass (`name`, or `name_bn` in Bangla) |
+| APP-BOOT-005 Terms (English) | 200 | `'1'` | Content test fails: `tbl_cms_pages` is empty |
+| APP-BOOT-005 Terms (Bangla) | 200 | `'0'` | Fails: column `contents_bn` missing |
+| All `Negative` requests | 401 | `'-1'` | Pass |
 
-Use the Visualize response view to inspect decrypted responses.
+The two APP-BOOT-005 failures are expected until the blockers in
+`docs/api/contracts/application-bootstrap/APP-BOOT-005.md` are
+resolved.
+
+## Reading Results
+
+Each response is checked for the expected HTTP status and business
+code. Codes are compared as text, so `1` and `'1'` both match;
+Visualize shows the original type. Request-level tests can read the
+decrypted response from the local variable `dr_response`.
+
+Visualize hides passwords, tokens, OTPs, API keys and payment
+details, and partly masks phone numbers, email addresses and
+personal names. Scripts never write decrypted data to the
+Postman Console.
+
+## Adding a Request (later batches)
+
+1. Put it in the folder of its functional group, named
+   `<API ID> — <readable name>`.
+2. Add `X-DR-Auth` and, when needed, the other `X-DR-*` headers.
+3. Write a readable JSON body with `{{variables}}`; do not encrypt
+   it yourself.
+4. Add a request-level test for the `data` the contract promises.
+5. Add the negative cases to the folder's `Negative` subfolder.
 
 ## Environment Configuration Changes
 
@@ -158,7 +246,11 @@ The pre-request script refuses to send a request that has an
 empty or unresolved value, and logs the reason to the Postman
 Console (View > Show Postman Console), for example
 `Missing request value: phone`. Set the value in the
-environment, or run Register Customer first.
+environment, or run CUS-AUTH-004 Register Customer first.
+
+Other configuration messages name the fix, for example
+`Set the X-DR-Auth header on this request` or
+`No customer session. Run the customer login request first`.
 
 Postman's generated cURL / code snippet shows the request
 before scripts run: plaintext body, no `api-key` header. The
@@ -178,7 +270,7 @@ for compatibility with the tested desktop application.
 
 This collection is intended for local legacy recovery only.
 
-Use synthetic customer accounts.
+Use synthetic customer and driver accounts.
 
 Never commit populated credentials, environment secrets,
 session tokens or real customer information.
