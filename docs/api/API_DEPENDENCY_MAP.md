@@ -1,0 +1,125 @@
+# DigitalRide API Dependency Map
+
+Source commit: `15256c1`. Analysed 2026-12-07. API IDs refer to `API_INVENTORY.csv`.
+
+A customer can only book a ride when a driver is already logged in, online and sending a location. So the driver app's core endpoints must work before the customer booking endpoints can be tested end to end. Everything before that point can be built in parallel.
+
+## Core ride journey: customer and driver
+
+```mermaid
+flowchart TD
+    subgraph Shared["Both apps"]
+        B1["APP-BOOT-001/002 api_version"]
+        B2["APP-BOOT-003/004 get_service_city_list"]
+    end
+    subgraph Driver["Driver app"]
+        D1["DRV-AUTH-001/002 OTP and verification"]
+        D2["DRV-AUTH-005 login (driver token)"]
+        D3["DRV-PRO-001 details (BLOCKED: missing procedure)"]
+        D4["DRV-AVL-001 serviceonoff (go online)"]
+        D5["DRV-LOC-001 update_location"]
+        D6["DRV-REQ-001 check_ride_status"]
+        D7["DRV-REQ-002 accept_request"]
+        D8["DRV-ACT-001 arrived_request"]
+        D9["DRV-ACT-002 start_request"]
+        D10["DRV-ACT-003 complete_request"]
+    end
+    subgraph Customer["Customer app"]
+        C1["CUS-AUTH-001/002 OTP and verification"]
+        C2["CUS-AUTH-004 signup / CUS-AUTH-005 login (customer token)"]
+        C3["CUS-VEH-001 get_vehicle_list"]
+        C4["CUS-NEAR-001 nearby_driver"]
+        C5["CUS-FARE-001/002 fare estimate (BLOCKED: missing column)"]
+        C6["CUS-BOOK-001 place_order"]
+        C7["CUS-ACT-001 check_ride_status"]
+        C8["CUS-HIST-001 ride_details"]
+        C9["CUS-HIST-003 add_rate"]
+    end
+    B1 --> D1 --> D2 --> D3
+    D2 --> D4 --> D5
+    B1 --> C1 --> C2 --> C3 --> C5
+    D5 -. "an online driver with a location" .-> C4
+    C3 --> C4 --> C6
+    C5 --> C6
+    C6 -. "ride request (push / MQTT / polling)" .-> D6
+    D6 --> D7 --> D8 --> D9 --> D10
+    D7 -. "status visible to customer" .-> C7
+    D10 -. "completed ride" .-> C8 --> C9
+```
+
+Dashed arrows cross from one app to the other. They are where both apps and the backend must be ready together.
+
+How a ride request reaches the driver (push, MQTT or the driver app polling `check_ride_status`) is REQUIRES_ANALYSIS. Push and MQTT cannot reach real services from the local stack (see External integrations), so polling may be the only local path.
+
+## Customer and driver dependencies by batch
+
+| Customer step | Needs from the driver side | Needs from the backend |
+| --- | --- | --- |
+| Sign up, login, profile | Nothing | Customer auth (verified), `tbl_static_otp` seed for OTP |
+| Vehicle list | Nothing | `tbl_vehicle` (seeded, 26 rows); Redis vehicle cache (REQUIRES_ANALYSIS) |
+| Nearby drivers | A logged-in, verified driver who is online with a recent location | Driver seed data (details, documents, vehicle, bank info) |
+| Fare estimate | Nothing | KI-DEF-003 fixed; fare tables seeded; distance service decision |
+| Place order | An online driver of the requested vehicle type | Commission, settings and fare seed data; push/MQTT decision |
+| Ride status, details, rating | Driver accepts, arrives, starts and completes | Same as above |
+
+Driver login rejects accounts that are not fully set up: code `17` documents not verified, `18` no bank data, `19` licence expired (`Driver/driver_model.js` `login`). A demo driver therefore needs seeded `tbl_driver_details`, `tbl_driver_document`, `tbl_driver_vehicle` and `tbl_bankinfo` rows, normally created through the admin panel.
+
+## Database dependencies
+
+The live local database (87 tables, schema = bootstrap = dump + migrations 001-004) contains every table the code references. The gaps are stored procedures, two columns, and data.
+
+| Status | Object | Endpoints | Notes |
+| --- | --- | --- | --- |
+| MISSING_PROCEDURE | `getDriverSettlementAmount` | DRV-PRO-001 | P0: `driver/details` |
+| MISSING_PROCEDURE | `rideTargetBonusByUserId` | DRV-HIST-004 | |
+| MISSING_PROCEDURE | `RideTargetBonusAchivementByUserId` | DRV-INC-001 | |
+| MISSING_PROCEDURE | `GenerateUniqueValue` | CUS-PROMO-004 | |
+| MISSING_COLUMN | `tbl_vehicle.order_in` | CUS-FARE-001, CUS-FARE-002 | P0 fare estimation |
+| MISSING_COLUMN | `tbl_referral_bonus.city_id` | CUS-AUTH-004, DRV-AUTH-004 | Referral branch only |
+| MISSING_VIEW | None | | No views are referenced |
+| REQUIRES_SEED_DATA | 67 of the 72 referenced tables are empty | 123 endpoints | Only `tbl_api_version`, `tbl_city`, `tbl_vehicle`, `tbl_user`, `tbl_user_device` have rows |
+| REQUIRES_ANALYSIS | Columns written through `SET ?` objects | Most write endpoints | Not checkable statically |
+
+Empty tables most often read by P0 endpoints, in order: `tbl_ride` (12 endpoints), `tbl_notification` (11), `tbl_ride_location`, `tbl_driver_document`, `tbl_driver_details`, `tbl_driver_vehicle` (5 each), `tbl_referral_use`, `tbl_fare_with_time`, `tbl_usedpromocode` (4 each), `tbl_zones_sub`, `tbl_price_zone_basis`, `tbl_company_details`, `tbl_vehicle_owner`, `tbl_bankinfo`, `tbl_driver_service_login` (3 each). Tables such as `tbl_ride` and `tbl_notification` are filled by the journey itself. Configuration tables (fares, zones, settings, commission, static OTP, city-wise vehicles) need seed data.
+
+The rebuilt MySQL image does not change an existing volume. Any future schema fix (procedure, column) must be applied as a numbered migration and to `docker/mysql/bootstrap/01-recovery-schema.sql`, as CLAUDE.md requires.
+
+## External integrations
+
+With `docker-compose-dev.yml`, the API container is on an internal Docker network with no internet access. External calls fail locally instead of reaching production. This protects production; it also means every endpoint below needs a decision before it can be tested.
+
+| Dependency | Endpoints | P0 endpoints affected | Available locally | Synthetic data enough | Mock or sandbox needed | Configuration missing | Blocks December demo |
+| --- | ---: | --- | --- | --- | --- | --- | --- |
+| Redis | 15 | DRV-AUTH-004, DRV-AUTH-005, DRV-SES-003 | Yes (container) | Yes, once cache keys are written | No | No | Possibly: driver login and cached lists need keys. The admin routes that write them are blocked at the gateway |
+| SMS (Grameenphone, SSL Wireless) | 6 | CUS-AUTH-001, DRV-AUTH-001 | No | Yes: numbers in `tbl_static_otp` get OTP `1234` without SMS | Not for OTP if static OTPs are seeded; yes for other SMS | Credentials are hard-coded (KI-SEC-005) | No, if static OTP is seeded |
+| Google Distance Matrix | 8 | CUS-AUTH-004 (referral only), CUS-FARE-001/002, CUS-BOOK-001, DRV-ACT-003 | No | No | Yes, or a restricted sandbox key with egress | `GOOGLE_API_KEY` empty | Likely: fare, booking and trip completion |
+| Routing service `route.digitalrideglobal.com` | 7 | CUS-FARE-001/002, DRV-ACT-003 | No | No | Yes | Hard-coded URL | Likely, with Google |
+| Push (FCM / APNs) | 19 | Booking, accept, arrive, start, complete, cancel, driver login | No | No | Yes | `PUSH_KEY` empty; `pem/` certificates local only | Likely for live notifications; REQUIRES_ANALYSIS whether failures stop the request |
+| MQTT | 19 | Same as push | No (hard-coded public IP) | No | Yes: a local broker needs a code or configuration change | Broker address hard-coded (KI-SEC-006) | Likely for live tracking |
+| AWS S3 | 4 | CUS-BOOK-001, DRV-ACT-003 | No | No | Yes | `BUCKET_*` empty | REQUIRES_ANALYSIS |
+| Email | 2 | None | No | No | Yes | Not configured | No |
+| MongoDB | 2 | None | No (no service in the stack) | Yes, with a local instance | A local container (approval needed) | Hard-coded local URL | No |
+| bKash | 6 | None | No | No | Sandbox | `BKASH_*` empty; `BASE_URL` conflict (KI-DEF-006) | No (P2) |
+| IBBL CellFin | 4 | None | No | No | Sandbox, needs a code change (production URL hard-coded) | `IBBL_*` empty | No (P1/P2) |
+| Stored procedures | 4 | DRV-PRO-001 | No | No | Must be recovered, not invented | Missing | Yes, for `driver/details` |
+| Scheduled jobs | Scheduled rides | None directly | Disabled (`ENABLE_SCHEDULED_JOBS=false`) | n/a | n/a | n/a | Only if scheduled rides are demonstrated |
+| .NET admin panel | Driver approval, fares, promotions | All driver and fare endpoints | No | Seed scripts can stand in | n/a | n/a | Seed data is required instead |
+
+H3 (`h3-js`) is a local library and needs no service.
+
+No external service was called during this analysis.
+
+## Mobile journeys and endpoints
+
+| Journey | App | Endpoints in order | Blockers |
+| --- | --- | --- | --- |
+| Start-up | Both | APP-BOOT-001/002 → APP-BOOT-003/004 | Seed `tbl_api_version` exists |
+| Customer registration and login | Customer | CUS-AUTH-001 → CUS-AUTH-002 → CUS-AUTH-004 or CUS-AUTH-005 → CUS-PRO-001 | Static OTP seed |
+| Driver login and go online | Driver | DRV-AUTH-001 → DRV-AUTH-002 → DRV-AUTH-005 → DRV-PRO-001 → DRV-AVL-001 → DRV-LOC-001 (repeating) | KI-DEF-001 (details), KI-DEF-011 (serviceonoff), driver seed data |
+| Book a ride | Customer | CUS-VEH-001 → CUS-NEAR-001 → CUS-FARE-001/002 → CUS-BOOK-001 → CUS-BOOK-002 → CUS-ACT-001 (repeating) | KI-DEF-003, external services, fare seed data |
+| Serve a ride | Driver | DRV-REQ-001 → DRV-REQ-002 → DRV-ACT-001 → DRV-ACT-002 → DRV-ACT-003 | Push/MQTT decision, external services |
+| Finish | Both | CUS-HIST-001 → CUS-HIST-003; DRV-HIST-004 | KI-DEF-001 (driver add_rate) |
+| Cancel | Both | CUS-ACT-002 or DRV-ACT-004 | Push/MQTT decision |
+| Log out | Both | CUS-SES-004, DRV-SES-003 | None found |
+
+Screen names and the exact order are PROPOSED until the mobile developers confirm them.
