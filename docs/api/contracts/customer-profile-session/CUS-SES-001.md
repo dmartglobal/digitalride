@@ -76,3 +76,7 @@ KI-SEC-014, KI-DEF-024 (response sent before the write; success always reported)
 ## 10. Technical review
 
 Not reviewed.
+
+## 11. Post-recovery fix (REC-FIX-001, 2026-12-08)
+
+After REC-FIX-001 `update_device` waits for the UPDATE and reports its result: success is still code `1`, but a genuine database error now returns code `0` instead of a false success (KI-DEF-024 resolved). The write is now guaranteed complete before the response. See `reports/REC-FIX-001_CUSTOMER_AUTH_FIXES.md`.

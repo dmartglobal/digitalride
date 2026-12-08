@@ -296,6 +296,7 @@
 
 	"_customer_msg": "customer/login Messages",
 		"text_customer_login_success": "সফলভাবে লগ ইন হয়েছে",
+		"text_customer_detail_found": "গ্রাহকের বিস্তারিত বিবরণ পাওয়া গেছে",
 		"text_customer_login_inactive":"আপনার অ্যাকাউন্টটি নিষ্ক্রিয় করা হয়েছে। অ্যাকাউন্টটি পুনরায় সক্রিয় করার জন্য অনুগ্রহ করে এডমিনের সাথে যোগাযোগ করুন",
 		"text_customer_login_deleted": "আপনার অ্যাকাউন্টটি মুছে ফেলা হয়েছে। অ্যাকাউন্টটি পুনরায় সক্রিয় করার জন্য অনুগ্রহ করে এডমিনের সাথে যোগাযোগ করুন",
 		"text_customer_login_fail": "অনুগ্রহ করে সঠিক ই-মেইল লিখুন",

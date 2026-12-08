@@ -201,6 +201,20 @@ router.post("/verification",function(req,res){
             if(request.phone!=undefined && request.phone!=''){
                 unique_key.phone=parseInt(request.phone);
             }
+            // Neither email nor phone given: there is nothing to check. Return the
+            // same code/message as before without building an invalid SQL query
+            // (KI-DEF-021).
+            if (Object.keys(unique_key).length === 0) {
+                response_data = {
+                    code: '0',
+                    message: t('text_user_err')
+                };
+                common.encryption(response_data, function (response) {
+                    res.status(200);
+                    res.json(response);
+                });
+                return;
+            }
             customer_model.check_unique(unique_key,request.type,"0",function(response,msg,code){
                 if (response == null) {
                     response_data = {
@@ -635,7 +649,7 @@ router.post("/edit_profile",function(req,res){
     common.decryption(req.body,function(request){
         var rules = {
             name : 'required',
-            email: 'required',
+            email: 'required|email',
             country_code : 'required',
             phone : 'required',
             emergency_country_code : 'required',

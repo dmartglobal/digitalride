@@ -83,3 +83,7 @@ KI-SEC-001, KI-SEC-014 (blanked token enables empty-token lookup), KI-DEF-027 (r
 ## 10. Technical review
 
 Not reviewed.
+
+## 11. Post-recovery fix (REC-FIX-001, 2026-12-08)
+
+After REC-FIX-001 `logout` clears the device token before responding, so the ended token is rejected (401) on the very next request with no race window (KI-DEF-027 resolved), and an empty-token header no longer matches the blanked row (KI-SEC-014 resolved). See `reports/REC-FIX-001_CUSTOMER_AUTH_FIXES.md`.

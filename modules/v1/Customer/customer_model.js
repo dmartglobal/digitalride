@@ -3036,6 +3036,12 @@ var Customer = {
         if (req.longitude != undefined && req.longitude != '') {
             params.longitude = req.longitude;
         }
+        // No field to update: return the same code/message as a failed update
+        // instead of running UPDATE ... SET (empty), which is an SQL error (KI-DEF-025).
+        if (Object.keys(params).length === 0) {
+            callback(null, t('customer_location_updated_fails'), 0);
+            return;
+        }
         con.query("UPDATE tbl_user SET ? WHERE id = '" + req.user_id + "' ", params, function (err, result_2, fields) {
             if (!err) {
                 callback(params, t('customer_location_updated'), 1);
@@ -3069,8 +3075,15 @@ var Customer = {
         if (req.api_version != undefined) {
             params['api_version'] = req.api_version
         }
-        con.query("UPDATE tbl_user_device SET ? WHERE user_id = '" + req.user_id + "'", params);
-        callback(true, t('device_updated_success'), 1);
+        // Wait for the update and report its result, instead of answering success
+        // before the write runs (KI-DEF-024). Parameterised (KI-SEC class).
+        con.query("UPDATE tbl_user_device SET ? WHERE user_id = ?", [params, req.user_id], function (err, result, fields) {
+            if (err) {
+                callback(null, t('text_user_err'), 0);
+            } else {
+                callback(true, t('device_updated_success'), 1);
+            }
+        });
     },
 
     // Delete address
@@ -3198,12 +3211,18 @@ var Customer = {
 
     // Logout
     logout: function (req, callback) {
-        var params = {
-            login: 'Offline',
-        }
-        Customer.update_customer(req, params);
-        Customer.update_user_device(req, {token: '', device_token: ''});
-        callback(true, t('customer_logout'), 1);
+        // Mark the user Offline (not security-critical, left fire-and-forget).
+        Customer.update_customer(req, { login: 'Offline' });
+        // Clear the session and push tokens, and only then answer, so the token
+        // is actually revoked before the client sees success (KI-DEF-027). This
+        // closes the brief window in which the old token still worked.
+        con.query(
+            "UPDATE tbl_user_device SET ? WHERE user_type = 'Customer' AND user_id = ?",
+            [{ token: '', device_token: '' }, req],
+            function (err, result, fields) {
+                callback(true, t('customer_logout'), 1);
+            }
+        );
     },
 
     /*

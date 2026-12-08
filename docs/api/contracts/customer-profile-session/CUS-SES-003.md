@@ -78,3 +78,7 @@ KI-SEC-014, KI-SEC-015 (a deactivated account can still write location — runti
 ## 10. Technical review
 
 Not reviewed.
+
+## 11. Post-recovery fix (REC-FIX-001, 2026-12-08)
+
+After REC-FIX-001 an empty body returns the same code `0` "Location not updated." without running an invalid SQL statement (KI-DEF-025 resolved). A deactivated account can no longer write location: the middleware rejects it with 401 (KI-SEC-015 resolved). See `reports/REC-FIX-001_CUSTOMER_AUTH_FIXES.md`.

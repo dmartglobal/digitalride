@@ -302,6 +302,7 @@
 
 	"_customer_msg": "customer/login Messages",
 		"text_customer_login_success": "Login successfully",
+		"text_customer_detail_found": "Customer details found",
 		"text_customer_login_inactive": "Your account has been inactivated. Please contact to admin for reactivate your account",
 		"text_customer_login_deleted": "Your account has been deleted. Please contact to admin for reactivate your account",
 		"text_customer_login_fail": "Please enter correct email",

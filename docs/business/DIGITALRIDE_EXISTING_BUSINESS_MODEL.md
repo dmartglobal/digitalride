@@ -48,7 +48,7 @@ Status: **Analysed** (REC-B02, REC-B03). APIs: CUS-AUTH-001 to 005; profile and 
 | The push token and device details are refreshed through `update_device` without changing the session token; the UUID has its own call | Source, Runtime |
 | The customer's last location (text + coordinates) is stored on the user row by a background call | Source, Runtime |
 | Logout sets the user Offline and blanks the device's session and push tokens but keeps the device row, so one device row persists per customer | Source, Runtime, Database |
-| Logout and deactivation do not immediately invalidate the plaintext token on the server (brief window after logout; a deactivated token still passes). Accepted for local development; part of the auth remediation plan before public deployment | Source, Runtime (KI-SEC-014, KI-SEC-015, KI-DEF-027) |
+| Logout ends the session immediately and a deactivated account's token stops working, after REC-FIX-001 (project-manager authorized, 2026-12-08). Before that fix there was a brief window after logout and a deactivated token kept working | Source, Runtime (KI-SEC-014, KI-SEC-015, KI-DEF-027 resolved) |
 
 ## 2. Driver identity and registration
 
@@ -210,5 +210,5 @@ Status: **Analysed** for terms (REC-B01). API: APP-BOOT-005.
 | BQ-07 | Which cities does DigitalRide serve for the demonstration? (KI-Q-010) | 4 |
 | BQ-08 | Are the English terms in the database current? Who supplies the Bangla terms, the Privacy Policy and About Us? (KI-Q-009) | 26 |
 | BQ-09 | Should a customer be able to stay signed in on more than one device? (today: no) | 1 |
-| BQ-10 | Should logout and account deactivation immediately end existing sessions on the server? (today: not fully — KI-SEC-014, KI-SEC-015, KI-Q-016) | 1 |
+| BQ-10 | Should logout and account deactivation immediately end existing sessions on the server? (implemented in REC-FIX-001, 2026-12-08, pending technical-lead review and a driver-session regression — KI-SEC-014, KI-SEC-015, KI-Q-016) | 1 |
 | BQ-11 | May a customer change their login email or phone without re-verifying it? (today: yes — KI-SEC-016, KI-Q-017) | 1 |

@@ -80,3 +80,7 @@ KI-SEC-001 (role not enforced), KI-SEC-012 (full row returned), KI-SEC-014 (empt
 ## 10. Technical review
 
 Not reviewed.
+
+## 11. Post-recovery fix (REC-FIX-001, 2026-12-08)
+
+After REC-FIX-001 a request with a missing, blank or malformed token, or for a deactivated account, is rejected by the middleware with HTTP 401 `'-1'` "Invalid token" (previously a deactivated account reached `details` and returned code 2; now the session lookup requires `status = 'Active'`). A valid Active session is unchanged (code 1). (KI-SEC-014, KI-SEC-015, KI-DEF-016 resolved.) See `reports/REC-FIX-001_CUSTOMER_AUTH_FIXES.md`.

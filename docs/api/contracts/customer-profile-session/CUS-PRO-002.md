@@ -96,3 +96,7 @@ KI-SEC-001, KI-SEC-014, KI-SEC-016 (email/phone change without re-verification),
 ## 10. Technical review
 
 Not reviewed.
+
+## 11. Post-recovery fix (REC-FIX-001, 2026-12-08)
+
+After REC-FIX-001 the `email` rule is `required|email`: a malformed email returns code `'0'` "The email must be a valid email address." instead of being stored (KI-DEF-028 resolved). The success path is unchanged. See `reports/REC-FIX-001_CUSTOMER_AUTH_FIXES.md`.

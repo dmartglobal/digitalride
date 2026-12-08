@@ -241,6 +241,7 @@
 
 	"_customer_msg": "customer/get_customer",
 		"text_customer_detail": "গ্রাহকের বিবরণ পাওয়া গেছে",
+		"text_customer_detail_found": "গ্রাহকের বিবরণ পাওয়া গেছে",
 		"text_customer_not_found": "গ্রাহকের বিশদ পাওয়া যায় নি",
 
 	"_customer_msg": "customer/get_referral_code",

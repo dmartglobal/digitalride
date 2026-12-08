@@ -120,49 +120,53 @@ var Validate = {
         if (api_key === globals.api_key) {
             if (method.indexOf(path_data[path_data.length-1]) === -1) {
                 if (req.headers['token']) {
-                    const token = '';//await Client.get(cryptoLib.decrypt(req.headers['token'], shaKey, globals.iv));
-                    //const parseToken = JSON.parse(token);
-                    if (token == ''){    
-                        //if (!token){
-                                con.query("SELECT ud.user_id,us.name, ud.token FROM tbl_user_device ud JOIN tbl_user us ON ud.user_id=us.id WHERE token ='"+cryptoLib.decrypt(req.headers['token'], shaKey, globals.iv)+"'", function (err, result) {
-                                    if (result.length > 0) {
-                                        if (result[0] === undefined || result[0] === ''){
-                                            response_data = {
-                                                code: '-1',
-                                                message: 'Invalid token',
-                                                data: ''
-                                            };
-                                            Validate.encryption(response_data,function(responseData){
-                                                res.status(401);
-                                                res.json(responseData);
-                                            })
-                                        }
-                                        else {
-                                            req.user_id = result[0].user_id
-                                            req.name = result[0].name
-                                            globals.login_user_id = result[0].user_id;
-                                            globals.login_user = result[0].name+" "+result[0].lastname;
-                                            callback();
-                                        }
-                                    }else{
-                                        response_data = {
-                                            code: '-1',
-                                            message: 'Invalid token',
-                                            data: ''
-                                        };
-                                        Validate.encryption(response_data,function(responseData){
-                                            res.status(401);
-                                            res.json(responseData);
-                                        })
-                                    }
-                                });
+                    // Send the standard "Invalid token" 401 (used for every rejection below).
+                    const sendInvalidToken = () => {
+                        const response_data = {
+                            code: '-1',
+                            message: 'Invalid token',
+                            data: ''
+                        };
+                        Validate.encryption(response_data, function (responseData) {
+                            res.status(401);
+                            res.json(responseData);
+                        });
+                    };
+
+                    // Decrypt the token header safely. A malformed header throws in
+                    // cryptlib; catch it so the request is rejected instead of hanging
+                    // until the gateway times out (KI-DEF-016).
+                    let decryptedToken;
+                    try {
+                        decryptedToken = cryptoLib.decrypt(req.headers['token'], shaKey, globals.iv);
+                    } catch (e) {
+                        decryptedToken = '';
+                    }
+
+                    // Reject an empty or blank token. logout() blanks tbl_user_device.token
+                    // to '' and keeps the row; without this guard a header that decrypts
+                    // to '' would match a logged-out row (KI-SEC-014).
+                    if (typeof decryptedToken !== 'string' || decryptedToken.trim() === '') {
+                        return sendInvalidToken();
+                    }
+
+                    // Parameterised lookup (KI-SEC-002). Require a non-blank stored token
+                    // and an Active account, so a logged-out or deactivated session stops
+                    // working (KI-SEC-014, KI-SEC-015).
+                    con.query(
+                        "SELECT ud.user_id, us.name, ud.token FROM tbl_user_device ud JOIN tbl_user us ON ud.user_id = us.id WHERE ud.token = ? AND ud.token <> '' AND us.status = 'Active'",
+                        [decryptedToken],
+                        function (err, result) {
+                            if (err || !result || result.length === 0 || result[0] == null || result[0] === '') {
+                                return sendInvalidToken();
                             }
-                            else {
-                                req.user_id = parseToken.user_id
-                                req.name = parseToken.name
-                                globals.login_user_id = parseToken.user_id;
-                                callback();
-                            }
+                            req.user_id = result[0].user_id;
+                            req.name = result[0].name;
+                            globals.login_user_id = result[0].user_id;
+                            globals.login_user = result[0].name;
+                            callback();
+                        }
+                    );
                 }
                 else{
                     response_data = {
@@ -1675,9 +1679,10 @@ var Validate = {
         };
         con.query('UPDATE tbl_user_device SET ? WHERE user_id = ?', [params,req.user_id], function (err, result, fields) {
             if(!err){
-                callback('success', t(req.uuid), 1);
+                // Use a real status message, not the uuid value as the message key (KI-DEF-026).
+                callback('success', t('device_updated_success'), 1);
             }else{
-                callback('error', t(req.uuid), 2);
+                callback('error', t('text_user_err'), 2);
             }
         });
     },

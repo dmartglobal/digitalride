@@ -76,3 +76,7 @@ KI-SEC-014, KI-DEF-026 (`message` is the uuid, not a status).
 ## 10. Technical review
 
 Not reviewed.
+
+## 11. Post-recovery fix (REC-FIX-001, 2026-12-08)
+
+After REC-FIX-001 the response `message` is a real status string ("Device details updated successfully") instead of the uuid value; `code` (`1`) and `data` (`"success"`) are unchanged (KI-DEF-026 resolved). See `reports/REC-FIX-001_CUSTOMER_AUTH_FIXES.md`.
