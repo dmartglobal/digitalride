@@ -286,6 +286,7 @@ CREATE TABLE `tbl_cms_pages` (
   `page_name` text NOT NULL,
   `title` text NOT NULL,
   `contents` longblob NOT NULL,
+  `contents_bn` longblob NULL, -- migration 005 (proposed, KI-DEF-018)
   `insertdate` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;

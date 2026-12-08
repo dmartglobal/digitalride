@@ -78,7 +78,7 @@ Each recovered endpoint gets a contract with these sections:
 
 ## Proposed shared Postman authentication design (REC-B00)
 
-The current collection (commit `15256c1`) handles the API key, body encryption and response decryption for customer signup and login only. It never sends a `token`, has no driver session, cannot send `GET` requests without a body, and treats every non-`1` code as a failure (KI-TOOL-001 to 003). The design below fixes that without changing the backend or the encryption protocol. It was implemented in REC-B00 on 2026-12-07 with request-level `X-DR-*` headers in place of the folder variables sketched here, because Postman runs collection scripts before folder and request scripts. `docs/API_TESTING.md` describes the implemented configuration.
+The current collection (commit `15256c1`) handles the API key, body encryption and response decryption for customer signup and login only. It never sends a `token`, has no driver session, cannot send `GET` requests without a body, and treats every non-`1` code as a failure (KI-TOOL-001 to 003). The design below fixes that without changing the backend or the encryption protocol. It was implemented in REC-B00 on 2026-12-07 with request-level `X-DR-*` headers in place of the folder variables sketched here, because Postman runs collection scripts before folder and request scripts. `docs/API_TESTING.md` describes the implemented configuration. REC-B02 (2026-12-08) added `X-DR-Requires`: a request that needs environment values most testers do not have (a static OTP test number) is skipped, not failed, while they are empty, so it never reaches an external service by accident.
 
 ### Environment variables
 

@@ -84,8 +84,20 @@ The recovery baseline includes all schema migrations:
 - Migration 002: tbl_user.city_id restoration.
 - Migration 003: 35 tables used by the code but absent from digitalridemain.sql.
 - Migration 004: missing columns and ENUM values on existing tables.
+- Migration 005 (**proposed, awaiting technical lead approval**):
+  `tbl_cms_pages.contents_bn` (`LONGBLOB NULL`), the Bangla terms column
+  read by `customer/terms_and_condition` (KI-DEF-018).
 
 Do not apply these migrations again to a fresh bootstrap database.
+
+Migration 005 is guarded: it adds the column only if it is missing, changes
+no existing row, and can run more than once. Once approved, apply it to an
+existing volume (for example one restored from digitalridemain.sql) with:
+
+    docker compose -f docker-compose-dev.yml exec -T mysql sh -c 'mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" digitalridemain' < database/migrations/005_add_cms_pages_contents_bn.sql
+
+A fresh volume already has the column from the bootstrap schema; running
+005 there prints "migration 005 skipped".
 
 Existing MySQL volumes are not automatically migrated. A volume created
 before migrations 003/004 holds the earlier, incomplete table guesses:

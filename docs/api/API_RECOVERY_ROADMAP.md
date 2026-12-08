@@ -8,13 +8,14 @@ Batch membership is by API ID prefix, so every endpoint in `API_INVENTORY.csv` b
 
 **All 175 endpoints remain in the recovery inventory.** Priorities (P0, P1, P2) and batch numbers set the order of work, not which endpoints are kept: no endpoint is excluded or retired by being P2 or in a late batch. An endpoint leaves the scope only through an explicit DEFERRED or DEPRECATED decision by the technical lead.
 
-## Progress (2026-12-07)
+## Progress (2026-12-08)
 
 | Batch | State | Result |
 | --- | --- | --- |
-| REC-B00 | Implemented, awaiting review | Shared Postman authentication modes, separate customer and driver sessions, body and response modes, negative-test configuration (`docs/API_TESTING.md`). Verified with a Node.js stand-in for the Postman sandbox; Postman Desktop run pending (KI-TOOL-004). Driver session handling verified only with a local mock: driver login is not recovered yet. |
-| REC-B01 | Executed, awaiting review | APP-BOOT-001 to 004 BACKEND_VERIFIED. APP-BOOT-005 BLOCKED: terms content missing (KI-DEP-005) and column `tbl_cms_pages.contents_bn` missing (KI-DEF-018). Contracts in `contracts/application-bootstrap/`. |
-| REC-B02 | Not started | Waits for the technical lead's review of B00 and B01. |
+| REC-B00 | Accepted for local testing (technical lead, `4643e5c`) | Shared Postman authentication modes, separate customer and driver sessions, body and response modes, negative-test configuration (`docs/API_TESTING.md`). Technical lead's Postman Desktop run: 25 requests, 107 assertions, 105 passed, 2 expected failures, 0 errors. 2026-12-08: `X-DR-Requires` added (optional prerequisites). Driver session handling still verified only with a local mock: driver login is REC-B04. |
+| REC-B01 | Closure prepared, awaiting review | APP-BOOT-001 to 004 BACKEND_VERIFIED and passed in Postman Desktop. APP-BOOT-005 BLOCKED: migration 005 (`tbl_cms_pages.contents_bn`) prepared and tested on a disposable database, not applied; approved Bangla text and confirmation of the English text needed (KI-DEF-018, KI-DEP-005, KI-DEP-006). Postman diagnostic corrected. Report: `reports/REC-B01_CLOSURE.md`, `reports/REC-TEST-002.md`. |
+| REC-B02 | Executed, awaiting review | CUS-AUTH-002 and 003 BACKEND_VERIFIED; CUS-AUTH-004 and 005 re-verified (session replacement confirmed); CUS-AUTH-001 BLOCKED (approved static OTP test numbers needed, KI-DEP-007). 20 Postman requests added. Report: `reports/REC-B02_REPORT.md`. |
+| REC-B03 | Not started | Waits for the technical lead's review of REC-B01 closure and REC-B02. |
 
 ## Batches
 
@@ -22,7 +23,7 @@ Batch membership is by API ID prefix, so every endpoint in `API_INVENTORY.csv` b
 | --- | --- | --- | ---: | ---: | ---: | ---: | --- |
 | REC-B00 | Shared Postman authentication foundation | Collection only | 0 | | | | |
 | REC-B01 | Application bootstrap and public configuration | APP-BOOT | 5 | 4 | 1 | 0 | APP-BOOT-005 |
-| REC-B02 | Customer authentication | CUS-AUTH | 5 | 4 | 1 | 0 | |
+| REC-B02 | Customer authentication | CUS-AUTH | 5 | 4 | 1 | 0 | CUS-AUTH-001 |
 | REC-B03 | Customer profile and session | CUS-PRO, CUS-SES | 6 | 2 | 4 | 0 | |
 | REC-B04 | Driver authentication, profile and session | DRV-AUTH, DRV-PRO, DRV-SES | 19 | 6 | 7 | 6 | DRV-PRO-001 |
 | REC-B05 | Vehicle and service discovery | CUS-VEH, DRV-VEH | 9 | 1 | 6 | 2 | |
@@ -35,7 +36,7 @@ Batch membership is by API ID prefix, so every endpoint in `API_INVENTORY.csv` b
 | REC-B12 | Referral, promotions and campaigns | CUS-PROMO, DRV-INC, REF-BON, CMP-DRV | 20 | 0 | 1 | 19 | CUS-PROMO-004, DRV-INC-001 |
 | REC-B13 | Parcel and Bus Coach | PAR, BUS | 22 | 0 | 0 | 22 | |
 | REC-B14 | Internal and administrative services | INT-CACHE, INT-DOC, INT-OPS | 15 | 0 | 1 | 14 | |
-| **Total** | | | **175** | **34** | **47** | **94** | **7** |
+| **Total** | | | **175** | **34** | **47** | **94** | **8** |
 
 B04 includes driver session endpoints (logout, device) because they share the driver token. B10 adds support endpoints and B14 adds internal endpoints, which the preliminary batch list did not name.
 

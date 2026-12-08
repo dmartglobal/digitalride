@@ -7,7 +7,7 @@
 | Method and URL | `POST {base}/api/v1/customer/terms_and_condition` |
 | Authentication | Public: encrypted `api-key` header only (on the middleware's public list). No session token. |
 | Source | `modules/v1/Customer/route.js:2220` → `modules/v1/Customer/customer_model.js:3678` (`terms_and_condition`), commit `73ade41` |
-| Status | **BLOCKED** 2026-12-07: no terms content in the database, and the Bangla column is missing. Postman: ready. Mobile: not tested. |
+| Status | **BLOCKED** (updated 2026-12-08). English works where `tbl_cms_pages` row id 1 exists (technical lead's database), but that text needs company confirmation. Bangla fails everywhere: column `contents_bn` missing (migration 005 proposed, not applied) and no approved Bangla text. Postman: Desktop run by the technical lead (`4643e5c`), diagnostic corrected 2026-12-08. Mobile: not tested. |
 
 ## 1. Business purpose
 
@@ -57,7 +57,7 @@ Intended success (once content exists), shape from the code:
 }
 ```
 
-Actual responses on the local database (2026-12-07):
+Actual responses on the local database (2026-12-07, a fresh Docker volume with no CMS rows):
 
 | Request | HTTP | Decrypted response |
 | --- | --- | --- |
@@ -66,13 +66,19 @@ Actual responses on the local database (2026-12-07):
 | No `Accept-Language` | 200 | `{"code":"0","message":"Failed to insert Complain.","data":null}`: Bangla branch, same error |
 | Missing or invalid `api-key` | 401 | `{"code":"-1","message":"Invalid api-key","data":""}` |
 
+On the technical lead's database (restored from the dump, row id 1 present), `en` returns code `'1'` with `data.title` and `data.contents` (English text, 33,614 bytes); `bn` returns code `'0'` as above.
+
+After migration 005 (proposed, tested only on a disposable database): `bn` would return code `'1'` with `data.contents: null` (or no `data` where row id 1 is missing) until approved Bangla text is loaded. The Postman content test keeps failing in that state, by design.
+
 ## 5. Database
 
-| Table | Columns | Operation | Local state (2026-12-07) |
+| Table | Columns | Operation | State (2026-12-08) |
 | --- | --- | --- | --- |
-| `tbl_cms_pages` | `title`, `contents`, `contents_bn` (row `id = 1`) | Read | **Empty (0 rows). Column `contents_bn` does not exist** in the live database, the recovered dump or the bootstrap schema. |
+| `tbl_cms_pages` | `title`, `contents`, `contents_bn` (row `id = 1`) | Read | Technical lead's database: 3 rows (ids 1 terms, 2 privacy policy, 6 about us), as in the dump. Fresh Docker volume (this computer): 0 rows. **Column `contents_bn` exists nowhere**: not in any database, the dump, the bootstrap schema or Git history. |
 
-Columns that exist: `id`, `page_name`, `title`, `contents` (`LONGBLOB`), `insertdate`.
+Columns that exist: `id`, `page_name`, `title`, `contents` (`LONGBLOB NOT NULL`), `insertdate`. Table character set `utf8mb3`.
+
+Content blockers (KI-DEP-006): the English terms name Digital Ride Ltd and need company confirmation; privacy policy and about us hold Lorem Ipsum (not read by any backend route); there is no approved Bangla text.
 
 ## 6. External dependencies
 
@@ -92,14 +98,19 @@ Executed 2026-12-07, Docker gateway `http://127.0.0.1:7071`, commit `73ade41`.
 | Invalid `api-key` | 401, `-1` | 401, `"-1"` | Pass |
 | Database | Read-only | No row changed | Pass |
 
-Postman: `APP-BOOT-005 — Terms and Conditions (English)`, `... (Bangla)` and two negative requests. The content tests fail on purpose until the blockers are resolved; the negative requests pass.
+Postman: `APP-BOOT-005 — Terms and Conditions (English)`, `... (Bangla)` and two negative requests. The content tests fail until the blockers are resolved; the negative requests pass.
+
+Technical lead's Postman Desktop run (`4643e5c`): English passed (row id 1 present), Bangla failed 2 assertions (code `'0'`; no data), negatives passed. Local Node.js stand-in run 2026-12-08: English fails (no rows), Bangla fails as above.
+
+2026-12-08: the content assertion's failure message no longer claims that row id 1 is missing. It now reports what the response held, for example `no terms data object in the response (response code "0", message "Failed to insert Complain.", data null)`. The assertions themselves are unchanged.
 
 ## 8. Blockers and proposed minimum corrections (need approval)
 
 | Blocker | Proposed correction | Owner |
 | --- | --- | --- |
 | No terms content (KI-DEP-005) | Company supplies the approved English and Bangla text; load it as `tbl_cms_pages` row id 1 through an approved seed script | Business owner, technical lead |
-| `contents_bn` missing (KI-DEF-018) | Migration `005` adding `contents_bn` (type to match production, probably `LONGBLOB NULL` like `contents`), applied to the bootstrap schema and `docs/LOCAL_SETUP.md` as CLAUDE.md requires. No code change | Technical lead approval; production schema check (KI-Q-009) |
+| `contents_bn` missing (KI-DEF-018) | **Prepared, not applied:** `database/migrations/005_add_cms_pages_contents_bn.sql` (`LONGBLOB NULL` after `contents`, guarded, no data change), the same column in `docker/mysql/bootstrap/01-recovery-schema.sql`, and `docs/LOCAL_SETUP.md`. Evidence and test: `docs/api/reports/REC-B01_CLOSURE.md`. No code change | Technical lead approval; production schema check (KI-Q-009) |
+| English text not confirmed (KI-DEP-006) | Company confirms the existing English terms or supplies a replacement | Business owner |
 
 KI-DEF-019 (complaint messages) does not block the apps if they display `data` and ignore `message`; leave it unless the technical lead decides otherwise.
 
@@ -111,4 +122,4 @@ KI-DEF-019 (complaint messages) does not block the apps if they display `data` a
 
 ## 10. Technical review
 
-Not reviewed. Awaiting technical lead approval and the decisions in section 8.
+Not reviewed. Awaiting technical lead approval of migration 005 and the content decisions in section 8.

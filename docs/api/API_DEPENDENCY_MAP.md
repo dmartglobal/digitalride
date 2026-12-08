@@ -76,6 +76,9 @@ The live local database (87 tables, schema = bootstrap = dump + migrations 001-0
 | MISSING_PROCEDURE | `GenerateUniqueValue` | CUS-PROMO-004 | |
 | MISSING_COLUMN | `tbl_vehicle.order_in` | CUS-FARE-001, CUS-FARE-002 | P0 fare estimation |
 | MISSING_COLUMN | `tbl_referral_bonus.city_id` | CUS-AUTH-004, DRV-AUTH-004 | Referral branch only |
+| MISSING_COLUMN | `tbl_cms_pages.contents_bn` | APP-BOOT-005 | Bangla terms. Migration 005 proposed (2026-12-08), not applied |
+| REQUIRES_APPROVED_TEST_DATA | `tbl_static_otp` | CUS-AUTH-001, DRV-AUTH-001 | Static OTP numbers, so OTP can be tested without SMS (KI-DEP-007) |
+| REQUIRES_APPROVED_CONTENT | `tbl_cms_pages` | APP-BOOT-005 | Approved Bangla terms; confirmation of the English terms (KI-DEP-005, KI-DEP-006) |
 | MISSING_VIEW | None | | No views are referenced |
 | REQUIRES_SEED_DATA | 67 of the 72 referenced tables are empty | 123 endpoints | Only `tbl_api_version`, `tbl_city`, `tbl_vehicle`, `tbl_user`, `tbl_user_device` have rows |
 | REQUIRES_ANALYSIS | Columns written through `SET ?` objects | Most write endpoints | Not checkable statically |
@@ -83,6 +86,19 @@ The live local database (87 tables, schema = bootstrap = dump + migrations 001-0
 Empty tables most often read by P0 endpoints, in order: `tbl_ride` (12 endpoints), `tbl_notification` (11), `tbl_ride_location`, `tbl_driver_document`, `tbl_driver_details`, `tbl_driver_vehicle` (5 each), `tbl_referral_use`, `tbl_fare_with_time`, `tbl_usedpromocode` (4 each), `tbl_zones_sub`, `tbl_price_zone_basis`, `tbl_company_details`, `tbl_vehicle_owner`, `tbl_bankinfo`, `tbl_driver_service_login` (3 each). Tables such as `tbl_ride` and `tbl_notification` are filled by the journey itself. Configuration tables (fares, zones, settings, commission, static OTP, city-wise vehicles) need seed data.
 
 The rebuilt MySQL image does not change an existing volume. Any future schema fix (procedure, column) must be applied as a numbered migration and to `docker/mysql/bootstrap/01-recovery-schema.sql`, as CLAUDE.md requires.
+
+## Administration system dependencies
+
+Found while recovering the backend; for the technical lead's parallel recovery of the .NET admin panel (`adminpanel_digitalride`) and AngularJS frontend (`adminpanel_frontend`). Nothing in this repository writes these tables or values.
+
+| Dependency | Backend use | What to look for in the admin system | Found in |
+| --- | --- | --- | --- |
+| `tbl_cms_pages` (terms, privacy policy, about us) | APP-BOOT-005 reads row id 1 (`contents`, `contents_bn`) | CMS editor: the `contents_bn` column definition, which page ids it writes, whether Bangla is edited there | REC-B01 |
+| `tbl_static_otp` | CUS-AUTH-001 (and driver OTP) returns OTP 1234 for listed numbers | Whether the panel maintains static OTP numbers, and for which user types | REC-B02 |
+| Customer `status` (`Active`, `Inactive`, `Deleted`, `Not Approved`) | CUS-AUTH-005 answers `'3'` for any non-Active customer | Who deactivates or deletes customers, and whether `Not Approved` is used for customers | REC-B02 |
+| `tbl_referral_bonus` (amount, limits, percentages, by user type, vehicle and city) | Signup referral branch (KI-DEF-002 needs `city_id`) | The table definition including `city_id`, and the referral bonus rules screen | REC-B02 |
+| `tbl_api_version`, `tbl_city` | APP-BOOT-001 to 004 | Version and service-city maintenance (KI-Q-010, KI-Q-011) | REC-B01 |
+| Missing stored procedures | DRV-PRO-001, DRV-HIST-004, DRV-INC-001, CUS-PROMO-004 | Their definitions or callers (KI-DEF-001, KI-Q-004) | REC-API-001 |
 
 ## External integrations
 

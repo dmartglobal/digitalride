@@ -115,9 +115,9 @@ Whitelist entries that match no registered route: `forgotpassword`, `success`, `
 
 | Status | Endpoints |
 | --- | ---: |
-| BACKEND_VERIFIED | 6 |
-| BLOCKED | 7 |
-| DISCOVERED | 162 |
+| BACKEND_VERIFIED | 8 |
+| BLOCKED | 8 |
+| DISCOVERED | 159 |
 
 BLOCKED means a source-confirmed missing database object or required content sits on the endpoint's main path: a missing stored procedure, the missing column `tbl_vehicle.order_in` in fare estimation, or the missing column `tbl_cms_pages.contents_bn` and terms content (APP-BOOT-005). See `API_KNOWN_ISSUES.md`.
 
@@ -125,14 +125,18 @@ BLOCKED means a source-confirmed missing database object or required content sit
 
 | API ID | Endpoint | Evidence (Docker gateway) | Outstanding acceptance cases |
 | --- | --- | --- | --- |
-| APP-BOOT-001 | `POST /api/v1/customer/api_version` | 2026-12-07, commit `73ade41`: HTTP 200, `{"data":{"version":"1.0.0"}}` (no code, KI-DEF-017), equal to `tbl_api_version.customer_play_store`; `en`, `bn`, no language, empty body all the same; missing and invalid api-key HTTP 401 `'-1'`. Contract: `contracts/application-bootstrap/APP-BOOT-001.md`. | Postman Desktop run; mobile app test; approved version values (KI-Q-011). |
+| APP-BOOT-001 | `POST /api/v1/customer/api_version` | 2026-12-07, commit `73ade41`: HTTP 200, `{"data":{"version":"1.0.0"}}` (no code, KI-DEF-017), equal to `tbl_api_version.customer_play_store`; `en`, `bn`, no language, empty body all the same; missing and invalid api-key HTTP 401 `'-1'`. Contract: `contracts/application-bootstrap/APP-BOOT-001.md`. | Postman Desktop run by Saiful; mobile app test; approved version values (KI-Q-011). |
 | APP-BOOT-002 | `POST /api/v1/driver/api_version` | As APP-BOOT-001, from `driver_play_store`. | As APP-BOOT-001. |
-| APP-BOOT-003 | `POST /api/v1/customer/get_service_city_list` | 2026-12-07: code `1` (number), `[{id:1,name:"Dhaka"}]` in `en`, `[{id:1,name_bn:"ঢাকা"}]` in `bn`; matches the active rows of `tbl_city`; api-key negatives HTTP 401. | Postman Desktop run; mobile app test; approved city list (KI-Q-010). |
+| APP-BOOT-003 | `POST /api/v1/customer/get_service_city_list` | 2026-12-07: code `1` (number), `[{id:1,name:"Dhaka"}]` in `en`, `[{id:1,name_bn:"ঢাকা"}]` in `bn`; matches the active rows of `tbl_city`; api-key negatives HTTP 401. | Postman Desktop run by Saiful; mobile app test; approved city list (KI-Q-010). |
 | APP-BOOT-004 | `POST /api/v1/driver/get_service_city_list` | As APP-BOOT-003. | As APP-BOOT-003. |
-| CUS-AUTH-004 | `POST /api/v1/customer/signup` | 2026-12-06, commit `15256c1`: encrypted requests, direct and through Nginx: success `'1'` with token and no password; duplicate email and phone `'0'`; missing name and device_token `'0'`; invalid and missing api-key HTTP 401 `'-1'`. Database: one `tbl_user` row and one `tbl_user_device` row per customer. Postman collection run from the Windows host. Regression 2026-12-07 through the REC-B00 collection scripts, including the new negative requests. | Referral branch (blocked by KI-DEF-002), `city_id`, emergency contact fields, Bangla locale, manual run in Postman Desktop on both computers, mobile app test. |
-| CUS-AUTH-005 | `POST /api/v1/customer/login` | Phone login and email login: code `1` with token and no password; unknown customer `'11'`; missing device_type and phone `'0'`. Session token in the response matched `tbl_user_device.token`; one device row per customer after login. Regression 2026-12-07 as for CUS-AUTH-004. | Inactive customer (`'3'`), customer without name (`12`), manual Postman run, mobile app test. |
+| CUS-AUTH-004 | `POST /api/v1/customer/signup` | 2026-12-06, commit `15256c1`: encrypted requests, direct and through Nginx: success `'1'` with token and no password; duplicate email and phone `'0'`; missing name and device_token `'0'`; invalid and missing api-key HTTP 401 `'-1'`. Database: one `tbl_user` row and one `tbl_user_device` row per customer. Postman collection run from the Windows host. Regression 2026-12-07 through the REC-B00 collection scripts, including the new negative requests. | Referral branch (blocked by KI-DEF-002), emergency contact fields, Postman Desktop run by Saiful, mobile app test. 2026-12-08: `city_id` stored (1, or 0 when omitted), duplicate email and phone, referral code without referrer id `'0'` with no row written. Contract: `contracts/customer-authentication/CUS-AUTH-004.md`. |
+| CUS-AUTH-002 | `POST /api/v1/customer/verification` | 2026-12-08, commit `4643e5c`: available email and phone `'1'`; registered email, registered phone (also with a leading 0 or upper-case email) `'0'`; empty body `'0'` from an SQL syntax error (KI-DEF-021); api-key negatives HTTP 401. Read-only. Contract: `contracts/customer-authentication/CUS-AUTH-002.md`. | Saiful's Postman Desktop run; mobile app test. |
+| CUS-AUTH-003 | `POST /api/v1/customer/verify_referral_code` | 2026-12-08: own code of a synthetic customer `1` (number) with `{id, referral_code}`, id equal to the owner; lower-case code also matches; unknown code `0` (number); missing code `'0'`; api-key negatives HTTP 401. Read-only. Contract: `contracts/customer-authentication/CUS-AUTH-003.md`. | Saiful's Postman Desktop run; mobile app test. |
+| CUS-AUTH-005 | `POST /api/v1/customer/login` | Phone login and email login: code `1` with token and no password; unknown customer `'11'`; missing device_type and phone `'0'`. Session token in the response matched `tbl_user_device.token`; one device row per customer after login. Regression 2026-12-07 as for CUS-AUTH-004. | Inactive customer (`'3'`) and customer without name (`12`) need data changes; Postman Desktop run by Saiful; mobile app test. 2026-12-08: each login replaces the session (old token rejected HTTP 401 by `customer/details`, one `tbl_user_device` row); phone with a leading 0 and upper-case email with spaces log in; wrong country code `'11'`. Contract: `contracts/customer-authentication/CUS-AUTH-005.md`. |
 
-Blocked in REC-B01: APP-BOOT-005 `terms_and_condition` (English `'1'` without content: `tbl_cms_pages` empty; Bangla `'0'`: column `contents_bn` missing). See KI-DEF-018, KI-DEF-019, KI-DEP-005.
+Blocked in REC-B01: APP-BOOT-005 `terms_and_condition`: Bangla `'0'` everywhere (column `contents_bn` missing, migration 005 proposed); English returns content only where `tbl_cms_pages` row id 1 exists, and that text needs company confirmation. See KI-DEF-018, KI-DEF-019, KI-DEP-005, KI-DEP-006.
+
+Blocked in REC-B02: CUS-AUTH-001 `otp_verification`: OTP issuance needs an approved static test number in `tbl_static_otp` (empty) or the SMS provider, which local testing must not contact. Validation and api-key negatives pass. See KI-DEP-007, KI-SEC-011.
 
 ## Duplicate, disabled and unreachable routes
 
@@ -157,15 +161,15 @@ Auth: `KEY` = API key only, `SESSION` = API key + session token, `NONE` = no che
 | APP-BOOT-002 | POST | `/api/v1/driver/api_version` | KEY | P0 | BACKEND_VERIFIED | AVAILABLE | `modules/v1/Driver/route.js:2440` |
 | APP-BOOT-003 | POST | `/api/v1/customer/get_service_city_list` | KEY | P0 | BACKEND_VERIFIED | AVAILABLE | `modules/v1/Customer/route.js:2250` |
 | APP-BOOT-004 | POST | `/api/v1/driver/get_service_city_list` | KEY | P0 | BACKEND_VERIFIED | AVAILABLE | `modules/v1/Driver/route.js:2223` |
-| APP-BOOT-005 | POST | `/api/v1/customer/terms_and_condition` | KEY | P1 | BLOCKED | MISSING_COLUMN, REQUIRES_SEED_DATA | `modules/v1/Customer/route.js:2220` |
+| APP-BOOT-005 | POST | `/api/v1/customer/terms_and_condition` | KEY | P1 | BLOCKED | MISSING_COLUMN, REQUIRES_APPROVED_CONTENT | `modules/v1/Customer/route.js:2220` |
 
 ### 01.01 Customer: Authentication and Registration
 
 | API ID | Method | Endpoint | Auth | Priority | Status | Database | Source |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| CUS-AUTH-001 | POST | `/api/v1/customer/otp_verification` | KEY | P0 | DISCOVERED | REQUIRES_SEED_DATA | `modules/v1/Customer/route.js:19` |
-| CUS-AUTH-002 | POST | `/api/v1/customer/verification` | KEY | P0 | DISCOVERED | AVAILABLE | `modules/v1/Customer/route.js:182` |
-| CUS-AUTH-003 | POST | `/api/v1/customer/verify_referral_code` | KEY | P1 | DISCOVERED | AVAILABLE | `modules/v1/Customer/route.js:231` |
+| CUS-AUTH-001 | POST | `/api/v1/customer/otp_verification` | KEY | P0 | BLOCKED | REQUIRES_APPROVED_TEST_DATA | `modules/v1/Customer/route.js:19` |
+| CUS-AUTH-002 | POST | `/api/v1/customer/verification` | KEY | P0 | BACKEND_VERIFIED | AVAILABLE | `modules/v1/Customer/route.js:182` |
+| CUS-AUTH-003 | POST | `/api/v1/customer/verify_referral_code` | KEY | P1 | BACKEND_VERIFIED | AVAILABLE | `modules/v1/Customer/route.js:231` |
 | CUS-AUTH-004 | POST | `/api/v1/customer/signup` | KEY | P0 | BACKEND_VERIFIED | MISSING_COLUMN, REQUIRES_SEED_DATA | `modules/v1/Customer/route.js:374` |
 | CUS-AUTH-005 | POST | `/api/v1/customer/login` | KEY | P0 | BACKEND_VERIFIED | AVAILABLE | `modules/v1/Customer/route.js:535` |
 

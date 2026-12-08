@@ -72,8 +72,10 @@ in `docs/api/API_INVENTORY.csv`:
 - `00 — Application Bootstrap and Shared Services` (REC-B01):
   APP-BOOT-001 to APP-BOOT-005, plus a `Negative` folder.
 - `01 — Customer APIs` > `01.01 — Customer: Authentication and
-  Registration`: CUS-AUTH-004 Register Customer, CUS-AUTH-005 Login
-  with Phone and Login with Email, plus a `Negative` folder.
+  Registration` (REC-B02): CUS-AUTH-001 Request OTP (static test
+  number), CUS-AUTH-002 Check Email and Phone Available, CUS-AUTH-004
+  Register Customer, CUS-AUTH-003 Verify Referral Code, CUS-AUTH-005
+  Login with Phone and Login with Email, plus a `Negative` folder.
 
 Each API's contract is in `docs/api/contracts/`.
 
@@ -96,6 +98,7 @@ backend authorization. Every request must set `X-DR-Auth`.
 | `X-DR-Expect-Code-Type` | `string` or `number` | not checked |
 | `X-DR-Save-Session` | `customer` or `driver`: only on signup and login requests | none |
 | `X-DR-Language` | an `Accept-Language` value, or `NONE` to send none | the request's own header, else `en` |
+| `X-DR-Requires` | environment variable names, comma-separated. While any is empty the request is skipped (not failed) and nothing is sent; the Postman Console names the variables | none |
 
 What the scripts add:
 
@@ -135,8 +138,10 @@ stays empty until then.
 
 ## Customer Authentication
 
-Send the requests in order: CUS-AUTH-004 Register Customer, then
-the two CUS-AUTH-005 logins. With `customer_phone` and
+Run the folder in order. CUS-AUTH-004 Register Customer stores the
+synthetic identity, the session and `customer_referral_code`; the
+requests after it (CUS-AUTH-003, the logins and most negative
+requests) use them. With `customer_phone` and
 `customer_email` empty (the default), Register Customer generates
 a unique synthetic identity (phone `10XXXXXXXX`, email
 `recovery+...@example.test`) and stores it in the environment.
@@ -145,6 +150,18 @@ To register another customer, clear `customer_phone` and
 `customer_email`. Sending Register again without clearing them
 tests the duplicate case. Your own values are allowed; the email
 must end in `.test`.
+
+### OTP requests (CUS-AUTH-001)
+
+`CUS-AUTH-001 — Request OTP (Static Test Number)` is skipped until
+`static_otp_country_code` and `static_otp_phone` are set. Set them
+**only** to a number that has a `tbl_static_otp` row with
+`user_type` `customer`: such a number gets OTP `1234` without SMS.
+For any other number the backend calls the production SMS providers;
+the isolated Docker network blocks that locally, but do not rely on
+it. No static numbers exist until the technical lead approves them
+(KI-DEP-007). The four OTP negative requests always run and stop
+before any SMS logic.
 
 Expected business codes (decrypted `code` field):
 
@@ -156,7 +173,19 @@ Expected business codes (decrypted `code` field):
 | Login | Success | 200 | `1` (number) |
 | Login | Customer not registered | 200 | `'11'` |
 | Login | Customer inactive | 200 | `'3'` |
+| OTP (static number) | Success, `data.otp` = `1234` | 200 | `'1'` |
+| OTP | Missing phone or country code | 200 | `'0'` |
+| Verification | Email and phone available | 200 | `'1'` |
+| Verification | Email or phone already registered | 200 | `'0'` |
+| Verification | Neither email nor phone (KI-DEF-021) | 200 | `'0'` |
+| Verify referral code | Code exists | 200 | `1` (number) |
+| Verify referral code | Unknown code | 200 | `0` (number) |
+| Verify referral code | Missing code | 200 | `'0'` |
 | Any | Missing or invalid api-key | 401 | `'-1'` |
+
+The full referral signup (`referral_code` with an existing
+`referral_code_user_id`) is not in the collection: it can stop the
+API (KI-DEF-002, KI-DEF-010).
 
 ## Application Bootstrap (REC-B01)
 
@@ -167,8 +196,8 @@ database:
 | --- | --- | --- | --- |
 | APP-BOOT-001/002 API Version | 200 | none (only `data.version`) | Pass |
 | APP-BOOT-003/004 Service City List | 200 | `1` (number) | Pass (`name`, or `name_bn` in Bangla) |
-| APP-BOOT-005 Terms (English) | 200 | `'1'` | Content test fails: `tbl_cms_pages` is empty |
-| APP-BOOT-005 Terms (Bangla) | 200 | `'0'` | Fails: column `contents_bn` missing |
+| APP-BOOT-005 Terms (English) | 200 | `'1'` | Passes where `tbl_cms_pages` row id 1 exists (database restored from the dump); content test fails on a fresh volume (no CMS rows) |
+| APP-BOOT-005 Terms (Bangla) | 200 | `'0'` | Fails everywhere: column `contents_bn` missing (migration 005 proposed) and no approved Bangla text |
 | All `Negative` requests | 401 | `'-1'` | Pass |
 
 The two APP-BOOT-005 failures are expected until the blockers in

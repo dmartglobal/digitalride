@@ -26,7 +26,8 @@
           "const RESPONSE_MODES = ['ENCRYPTED_JSON', 'JSON', 'HTML', 'TEXT', 'EMPTY', 'REDIRECT', 'ANY'];",
           "const CONFIG_HEADERS = ['X-DR-Auth', 'X-DR-Session', 'X-DR-Negative', 'X-DR-Body',",
           "    'X-DR-Response', 'X-DR-Expect-Status', 'X-DR-Expect-Code',",
-          "    'X-DR-Expect-Code-Type', 'X-DR-Save-Session', 'X-DR-Language'];",
+          "    'X-DR-Expect-Code-Type', 'X-DR-Save-Session', 'X-DR-Language',",
+          "    'X-DR-Requires'];",
           "",
           "function deriveKey(value) {",
           "    return CryptoJS.enc.Utf8.parse(",
@@ -76,7 +77,25 @@
           "    return value;",
           "}",
           "",
-          "try {",
+          "// ---- Optional prerequisites (X-DR-Requires) ----",
+          "// A request that needs environment values most testers do not have (for",
+          "// example a number provisioned in tbl_static_otp) lists them in X-DR-Requires.",
+          "// While any of them is empty the request is skipped, not failed, and nothing",
+          "// is sent.",
+          "const requires = configHeader('X-DR-Requires').split(',')",
+          "    .map(function (name) { return name.trim(); })",
+          "    .filter(function (name) { return name !== ''; });",
+          "const unmet = requires.filter(function (name) {",
+          "    const value = pm.environment.get(name);",
+          "    return typeof value !== 'string' || value.trim() === '';",
+          "});",
+          "",
+          "if (unmet.length > 0) {",
+          "    console.log('DigitalRide: request skipped. Set ' + unmet.join(', ') +",
+          "        ' in the environment to run it (see docs/API_TESTING.md).');",
+          "    pm.execution.skipRequest();",
+          "}",
+          "else try {",
           "    // ---- Request-level configuration ----",
           "    const auth = oneOf('X-DR-Auth', configHeader('X-DR-Auth'), AUTH_MODES);",
           "    let session = oneOf('X-DR-Session', configHeader('X-DR-Session').toLowerCase(), ['customer', 'driver']);",
@@ -788,7 +807,7 @@
               }
             },
             "url": "{{base_url}}/customer/terms_and_condition",
-            "description": "Public. Returns title and contents of tbl_cms_pages id 1. BLOCKED locally: tbl_cms_pages is empty, so the content test fails until approved terms are loaded. Contract: docs/api/contracts/application-bootstrap/APP-BOOT-005.md"
+            "description": "Public. Returns title and contents of tbl_cms_pages id 1 (English column contents). Passes only where row id 1 exists with English content; on a database without that row the response is code 1 with no data and the content test fails. The English text still needs company confirmation (KI-DEP-006). Contract: docs/api/contracts/application-bootstrap/APP-BOOT-005.md"
           },
           "event": [
             {
@@ -798,9 +817,14 @@
                 "exec": [
                   "const r = JSON.parse(pm.variables.get('dr_response') || 'null');",
                   "pm.test('data contains the terms title and contents', function () {",
-                  "    pm.expect(r.data, 'no terms content: tbl_cms_pages row id 1 is missing').to.be.an('object');",
-                  "    pm.expect(r.data.title).to.be.a('string').and.not.empty;",
-                  "    pm.expect(r.data.contents).to.be.a('string').and.not.empty;",
+                  "    // Describe what the response contained; the cause depends on the",
+                  "    // database (see docs/api/contracts/application-bootstrap/APP-BOOT-005.md).",
+                  "    const observed = r === null ? 'response could not be decrypted' :",
+                  "        'response code ' + JSON.stringify(r.code) + ', message ' + JSON.stringify(r.message) +",
+                  "        ', data ' + (r.data === undefined ? 'absent' : r.data === null ? 'null' : typeof r.data);",
+                  "    pm.expect(r !== null && r.data, 'no terms data object in the response (' + observed + ')').to.be.an('object');",
+                  "    pm.expect(r.data.title, 'data.title is missing or empty').to.be.a('string').and.not.empty;",
+                  "    pm.expect(r.data.contents, 'data.contents is missing or empty').to.be.a('string').and.not.empty;",
                   "});"
                 ]
               }
@@ -841,7 +865,7 @@
               }
             },
             "url": "{{base_url}}/customer/terms_and_condition",
-            "description": "Public. Any Accept-Language other than en or English reads tbl_cms_pages.contents_bn. BLOCKED: that column does not exist, so the backend returns code 0 (KI-DEF-018). Contract: docs/api/contracts/application-bootstrap/APP-BOOT-005.md"
+            "description": "Public. Any Accept-Language other than en or English reads tbl_cms_pages.contents_bn. Expected to fail until the contents_bn column exists (KI-DEF-018, migration 005 proposed) and approved Bangla terms are loaded (KI-DEP-005). Today the response is code 0 with data null. Contract: docs/api/contracts/application-bootstrap/APP-BOOT-005.md"
           },
           "event": [
             {
@@ -851,9 +875,14 @@
                 "exec": [
                   "const r = JSON.parse(pm.variables.get('dr_response') || 'null');",
                   "pm.test('data contains the terms title and contents', function () {",
-                  "    pm.expect(r.data, 'no terms content: tbl_cms_pages row id 1 is missing').to.be.an('object');",
-                  "    pm.expect(r.data.title).to.be.a('string').and.not.empty;",
-                  "    pm.expect(r.data.contents).to.be.a('string').and.not.empty;",
+                  "    // Describe what the response contained; the cause depends on the",
+                  "    // database (see docs/api/contracts/application-bootstrap/APP-BOOT-005.md).",
+                  "    const observed = r === null ? 'response could not be decrypted' :",
+                  "        'response code ' + JSON.stringify(r.code) + ', message ' + JSON.stringify(r.message) +",
+                  "        ', data ' + (r.data === undefined ? 'absent' : r.data === null ? 'null' : typeof r.data);",
+                  "    pm.expect(r !== null && r.data, 'no terms data object in the response (' + observed + ')').to.be.an('object');",
+                  "    pm.expect(r.data.title, 'data.title is missing or empty').to.be.a('string').and.not.empty;",
+                  "    pm.expect(r.data.contents, 'data.contents is missing or empty').to.be.a('string').and.not.empty;",
                   "});"
                 ]
               }
@@ -1193,8 +1222,103 @@
       "item": [
         {
           "name": "01.01 — Customer: Authentication and Registration",
-          "description": "REC-B02. Signup and login are backend-verified; OTP, verification and referral requests follow in REC-B02.",
+          "description": "REC-B02. OTP request (static test numbers only), email and phone availability, referral code check, registration and login. Run in order: Register stores the synthetic identity, session and referral code the later requests use.",
           "item": [
+            {
+              "name": "CUS-AUTH-001 — Request OTP (Static Test Number)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-DR-Auth",
+                    "value": "API_KEY_ONLY",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "X-DR-Expect-Code-Type",
+                    "value": "string",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "X-DR-Requires",
+                    "value": "static_otp_phone, static_otp_country_code",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "Accept-Language",
+                    "value": "en",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"country_code\": \"{{static_otp_country_code}}\",\n    \"phone\": \"{{static_otp_phone}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{base_url}}/customer/otp_verification",
+                "description": "Skipped unless static_otp_phone and static_otp_country_code are set. Set them ONLY to a number that has a tbl_static_otp row with user_type customer: for any other number the backend tries to send a real SMS through the production provider (blocked only by the isolated Docker network). The static path returns OTP 1234 without SMS. BLOCKED locally until a static test number is approved and provisioned (KI-DEP-007). Contract: docs/api/contracts/customer-authentication/CUS-AUTH-001.md"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const r = JSON.parse(pm.variables.get('dr_response') || 'null');",
+                      "pm.test('data.otp is a 4-digit code', function () {",
+                      "    pm.expect(r.data).to.be.an('object');",
+                      "    pm.expect(String(r.data.otp)).to.match(/^[0-9]{4}$/);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "CUS-AUTH-002 — Check Email and Phone Available",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-DR-Auth",
+                    "value": "API_KEY_ONLY",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "X-DR-Expect-Code-Type",
+                    "value": "string",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "Accept-Language",
+                    "value": "en",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"email\": \"recovery+available{{$timestamp}}@example.test\",\n    \"phone\": \"109{{$timestamp}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{base_url}}/customer/verification",
+                "description": "Uniqueness check before registration with an unregistered synthetic email and phone. Expected: code 1, \"<value> is available\", no data. Read-only. Contract: docs/api/contracts/customer-authentication/CUS-AUTH-002.md"
+              },
+              "response": []
+            },
             {
               "name": "CUS-AUTH-004 — Register Customer",
               "request": {
@@ -1228,8 +1352,77 @@
                   }
                 },
                 "url": "{{base_url}}/customer/signup",
-                "description": "Register a new synthetic customer. With customer_phone and customer_email empty, a unique synthetic identity is generated. Stores customer_id and customer_token."
+                "description": "Register a new synthetic customer. With customer_phone and customer_email empty, a unique synthetic identity is generated. Stores customer_id and customer_token, and customer_referral_code for CUS-AUTH-003. Contract: docs/api/contracts/customer-authentication/CUS-AUTH-004.md"
               },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const r = JSON.parse(pm.variables.get('dr_response') || 'null');",
+                      "pm.test('new customer has a referral code', function () {",
+                      "    pm.expect(r.data).to.be.an('object');",
+                      "    pm.expect(r.data.referral_code).to.be.a('string').and.not.empty;",
+                      "    pm.environment.set('customer_referral_code', r.data.referral_code);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "CUS-AUTH-003 — Verify Referral Code",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-DR-Auth",
+                    "value": "API_KEY_ONLY",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "X-DR-Expect-Code-Type",
+                    "value": "number",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "Accept-Language",
+                    "value": "en",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"referral_code\": \"{{customer_referral_code}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{base_url}}/customer/verify_referral_code",
+                "description": "Checks the referral code of the customer registered by CUS-AUTH-004. Expected: code 1 (number), data {id, referral_code} of the code owner. Read-only. Contract: docs/api/contracts/customer-authentication/CUS-AUTH-003.md"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const r = JSON.parse(pm.variables.get('dr_response') || 'null');",
+                      "pm.test('data identifies the code owner', function () {",
+                      "    pm.expect(r.data).to.be.an('object');",
+                      "    pm.expect(String(r.data.id)).to.eql(String(pm.environment.get('customer_id')));",
+                      "    pm.expect(r.data.referral_code).to.be.a('string').and.not.empty;",
+                      "});"
+                    ]
+                  }
+                }
+              ],
               "response": []
             },
             {
@@ -1440,6 +1633,628 @@
                     },
                     "url": "{{base_url}}/customer/login",
                     "description": "Expected: HTTP 200, code 11 (customer not registered)."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "CUS-AUTH-005 — Login — Missing OS Version",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "API_KEY_ONLY",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "MISSING_FIELD",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n    \"email\": \"{{customer_email}}\",\n    \"device_type\": \"{{device_type}}\",\n    \"device_token\": \"{{device_token}}\",\n    \"device_name\": \"{{device_name}}\",\n    \"uuid\": \"{{device_uuid}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/login",
+                    "description": "os_version omitted. Expected: HTTP 200, code 0. The session is not replaced."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "CUS-AUTH-001 — Request OTP — Missing Phone",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "API_KEY_ONLY",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "MISSING_FIELD",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n    \"country_code\": \"{{customer_country_code}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/otp_verification",
+                    "description": "phone omitted. Expected: HTTP 200, code 0 before any OTP or SMS logic runs."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "CUS-AUTH-001 — Request OTP — Missing Country Code",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "API_KEY_ONLY",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "MISSING_FIELD",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n    \"phone\": \"1099999999\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/otp_verification",
+                    "description": "country_code omitted. Expected: HTTP 200, code 0 before any OTP or SMS logic runs."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "CUS-AUTH-001 — Request OTP — Missing API Key",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "API_KEY_ONLY",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "MISSING_API_KEY",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n    \"country_code\": \"{{customer_country_code}}\",\n    \"phone\": \"1099999999\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/otp_verification",
+                    "description": "Expected: HTTP 401, code -1. Rejected by the middleware; no SMS logic runs."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "CUS-AUTH-001 — Request OTP — Invalid API Key",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "API_KEY_ONLY",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "INVALID_API_KEY",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n    \"country_code\": \"{{customer_country_code}}\",\n    \"phone\": \"1099999999\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/otp_verification",
+                    "description": "Expected: HTTP 401, code -1. Rejected by the middleware; no SMS logic runs."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "CUS-AUTH-002 — Verification — Registered Email",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "API_KEY_ONLY",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "BUSINESS_ERROR",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Expect-Code",
+                        "value": "0",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Expect-Code-Type",
+                        "value": "string",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n    \"email\": \"{{customer_email}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/verification",
+                    "description": "Email of the customer registered by CUS-AUTH-004. Expected: code 0, \"Sorry! <email> is already registered\"."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "CUS-AUTH-002 — Verification — Registered Phone",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "API_KEY_ONLY",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "BUSINESS_ERROR",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Expect-Code",
+                        "value": "0",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Expect-Code-Type",
+                        "value": "string",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n    \"phone\": \"{{customer_phone}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/verification",
+                    "description": "Phone of the customer registered by CUS-AUTH-004. Expected: code 0, \"Sorry! <phone> is already registered\"."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "CUS-AUTH-002 — Verification — Empty Body",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "API_KEY_ONLY",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "BUSINESS_ERROR",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Expect-Code",
+                        "value": "0",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Expect-Code-Type",
+                        "value": "string",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/verification",
+                    "description": "Neither email nor phone. Existing behaviour: code 0 \"Error occured, try after some time.\" caused by an SQL syntax error in check_unique (KI-DEF-021)."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "CUS-AUTH-002 — Verification — Missing API Key",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "API_KEY_ONLY",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "MISSING_API_KEY",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n    \"email\": \"{{customer_email}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/verification",
+                    "description": "Expected: HTTP 401, code -1."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "CUS-AUTH-002 — Verification — Invalid API Key",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "API_KEY_ONLY",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "INVALID_API_KEY",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n    \"email\": \"{{customer_email}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/verification",
+                    "description": "Expected: HTTP 401, code -1."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "CUS-AUTH-003 — Verify Referral Code — Unknown Code",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "API_KEY_ONLY",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "BUSINESS_ERROR",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Expect-Code",
+                        "value": "0",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Expect-Code-Type",
+                        "value": "number",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n    \"referral_code\": \"ZZNOSUCH\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/verify_referral_code",
+                    "description": "Expected: HTTP 200, code 0 (number), \"Referral Code is invalid\"."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "CUS-AUTH-003 — Verify Referral Code — Missing Code",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "API_KEY_ONLY",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "MISSING_FIELD",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Expect-Code-Type",
+                        "value": "string",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/verify_referral_code",
+                    "description": "referral_code omitted. Expected: HTTP 200, code \"0\" (string, from validation)."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "CUS-AUTH-003 — Verify Referral Code — Missing API Key",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "API_KEY_ONLY",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "MISSING_API_KEY",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n    \"referral_code\": \"{{customer_referral_code}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/verify_referral_code",
+                    "description": "Expected: HTTP 401, code -1."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "CUS-AUTH-003 — Verify Referral Code — Invalid API Key",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "API_KEY_ONLY",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "INVALID_API_KEY",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n    \"referral_code\": \"{{customer_referral_code}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/verify_referral_code",
+                    "description": "Expected: HTTP 401, code -1."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "CUS-AUTH-004 — Register — Duplicate Email",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "API_KEY_ONLY",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "BUSINESS_ERROR",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Expect-Code",
+                        "value": "0",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Expect-Code-Type",
+                        "value": "string",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n    \"name\": \"{{customer_name}}\",\n    \"email\": \"{{customer_email}}\",\n    \"country_code\": \"{{customer_country_code}}\",\n    \"phone\": \"109{{$timestamp}}\",\n    \"device_type\": \"{{device_type}}\",\n    \"device_token\": \"{{device_token}}\",\n    \"device_name\": \"{{device_name}}\",\n    \"os_version\": \"{{os_version}}\",\n    \"uuid\": \"{{device_uuid}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/signup",
+                    "description": "Email already registered by CUS-AUTH-004, new phone. Expected: code 0, no customer created."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "CUS-AUTH-004 — Register — Duplicate Phone",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "API_KEY_ONLY",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "BUSINESS_ERROR",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Expect-Code",
+                        "value": "0",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Expect-Code-Type",
+                        "value": "string",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n    \"name\": \"{{customer_name}}\",\n    \"email\": \"recovery+duplicate{{$timestamp}}@example.test\",\n    \"country_code\": \"{{customer_country_code}}\",\n    \"phone\": \"{{customer_phone}}\",\n    \"device_type\": \"{{device_type}}\",\n    \"device_token\": \"{{device_token}}\",\n    \"device_name\": \"{{device_name}}\",\n    \"os_version\": \"{{os_version}}\",\n    \"uuid\": \"{{device_uuid}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/signup",
+                    "description": "Phone already registered by CUS-AUTH-004, new email. Expected: code 0, no customer created."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "CUS-AUTH-004 — Register — Referral Code Without Referrer ID",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "API_KEY_ONLY",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "MISSING_FIELD",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n    \"name\": \"{{customer_name}}\",\n    \"email\": \"recovery+referral{{$timestamp}}@example.test\",\n    \"country_code\": \"{{customer_country_code}}\",\n    \"phone\": \"108{{$timestamp}}\",\n    \"referral_code\": \"{{customer_referral_code}}\",\n    \"device_type\": \"{{device_type}}\",\n    \"device_token\": \"{{device_token}}\",\n    \"device_name\": \"{{device_name}}\",\n    \"os_version\": \"{{os_version}}\",\n    \"uuid\": \"{{device_uuid}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/signup",
+                    "description": "referral_code without referral_code_user_id. Expected: code 0 from validation, no customer created. The full referral signup (both fields) is not in this collection: it can stop the API (KI-DEF-002, KI-DEF-010)."
                   },
                   "response": []
                 },
