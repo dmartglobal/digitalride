@@ -75,9 +75,22 @@ in `docs/api/API_INVENTORY.csv`:
   Registration` (REC-B02): CUS-AUTH-001 Request OTP (static test
   number), CUS-AUTH-002 Check Email and Phone Available, CUS-AUTH-004
   Register Customer, CUS-AUTH-003 Verify Referral Code, CUS-AUTH-005
-  Login with Phone and Login with Email, plus a `Negative` folder.
+  Login with Phone and Login with Email, the two fixture login
+  requests (Inactive, Without Name), plus a `Negative` folder.
+- `01 — Customer APIs` > `01.02 — Customer: Profile and Account`
+  (REC-B03): CUS-PRO-001 Customer Details, CUS-PRO-002 Edit Profile,
+  plus a `Negative` folder.
+- `01 — Customer APIs` > `01.03 — Customer: Device and Session
+  Management` (REC-B03): CUS-SES-001 Update Device, CUS-SES-002 Update
+  UUID, CUS-SES-003 Update Location, CUS-SES-004 Logout, Details After
+  Logout (Token Rejected), Login Again After Logout, plus a `Negative`
+  folder. The collection now holds 71 requests.
 
 Each API's contract is in `docs/api/contracts/`.
+
+Run order matters: 01.01 Register/Login stores the customer session,
+01.02 and 01.03 use it, and 01.03 Logout ends it before signing in
+again inside the same folder.
 
 ## Request Configuration (X-DR-* headers)
 
@@ -159,9 +172,38 @@ must end in `.test`.
 `user_type` `customer`: such a number gets OTP `1234` without SMS.
 For any other number the backend calls the production SMS providers;
 the isolated Docker network blocks that locally, but do not rely on
-it. No static numbers exist until the technical lead approves them
-(KI-DEP-007). The four OTP negative requests always run and stop
-before any SMS logic.
+it. The four OTP negative requests always run and stop before any
+SMS logic.
+
+A development-only fixture is approved for local use (decision 1).
+Load it, then set the two variables:
+
+```bash
+docker exec -i digitalride_mysql sh -c \
+  'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" digitalridemain' \
+  < testing/fixtures/rec-b03_fixtures.sql
+# then in the Local environment:
+#   static_otp_country_code = +880
+#   static_otp_phone        = 1099000001
+```
+
+`+880 1099000001` is synthetic (an unassigned range). The OTP request
+then returns code `'1'` and `data.otp` `1234` with no SMS. The same
+fixture also adds the inactive and nameless login customers used by
+the two fixture login requests (set `fixture_inactive_email` =
+`recovery+fixture-inactive@example.test`, `fixture_nameless_email` =
+`recovery+fixture-nameless@example.test`). Remove everything
+afterwards:
+
+```bash
+docker exec -i digitalride_mysql sh -c \
+  'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" digitalridemain' \
+  < testing/fixtures/rec-b03_fixtures_cleanup.sql
+```
+
+Only run the OTP request against the Docker stack, never an API
+started on the host: the host can reach the SMS providers. Only the
+app API key is needed; no session.
 
 Expected business codes (decrypted `code` field):
 
@@ -172,7 +214,8 @@ Expected business codes (decrypted `code` field):
 | Register / Login | Missing required field | 200 | `'0'` |
 | Login | Success | 200 | `1` (number) |
 | Login | Customer not registered | 200 | `'11'` |
-| Login | Customer inactive | 200 | `'3'` |
+| Login | Customer inactive (fixture) | 200 | `'3'` |
+| Login | Customer without name (fixture) | 200 | `12` (number) |
 | OTP (static number) | Success, `data.otp` = `1234` | 200 | `'1'` |
 | OTP | Missing phone or country code | 200 | `'0'` |
 | Verification | Email and phone available | 200 | `'1'` |
@@ -187,6 +230,35 @@ The full referral signup (`referral_code` with an existing
 `referral_code_user_id`) is not in the collection: it can stop the
 API (KI-DEF-002, KI-DEF-010).
 
+## Customer Profile and Session (REC-B03)
+
+These folders need the customer session from 01.01, so run the
+collection top to bottom. Expected business codes:
+
+| Request | Result | HTTP | code |
+| --- | --- | --- | --- |
+| Customer Details | Signed-in profile | 200 | `1` (number) |
+| Customer Details | Deactivated account | 200 | `2` (number) |
+| Edit Profile | Updated | 200 | `1` (number) |
+| Edit Profile | Email/phone of another customer | 200 | `'0'` |
+| Edit Profile | Missing field | 200 | `'0'` |
+| Update Device | Accepted | 200 | `1` (number) |
+| Update UUID | Stored (`data` = `success`) | 200 | `1` (number) |
+| Update Location | Stored | 200 | `1` (number) |
+| Update Location | Empty body (KI-DEF-025) | 200 | `0` (number) |
+| Logout | Session ended | 200 | `1` (number) |
+| Details After Logout | Token rejected | 401 | `'-1'` |
+| Any session request | Missing or invalid token | 401 | `'-1'` |
+
+Notes: Edit Profile keeps the registered email and phone so later
+requests still match. Logout ends the stored `customer_token`; the
+"Details After Logout" request waits one second before checking,
+because logout answers before its database updates settle
+(KI-DEF-027), and "Login Again After Logout" restores a working
+token for the Negative folder. Update Device always answers `1` even
+if the write fails (KI-DEF-024); Update UUID's `message` is the UUID
+value, not a status (KI-DEF-026).
+
 ## Application Bootstrap (REC-B01)
 
 The `00` folder needs no session. Expected results on the local
@@ -197,7 +269,7 @@ database:
 | APP-BOOT-001/002 API Version | 200 | none (only `data.version`) | Pass |
 | APP-BOOT-003/004 Service City List | 200 | `1` (number) | Pass (`name`, or `name_bn` in Bangla) |
 | APP-BOOT-005 Terms (English) | 200 | `'1'` | Passes where `tbl_cms_pages` row id 1 exists (database restored from the dump); content test fails on a fresh volume (no CMS rows) |
-| APP-BOOT-005 Terms (Bangla) | 200 | `'0'` | Fails everywhere: column `contents_bn` missing (migration 005 proposed) and no approved Bangla text |
+| APP-BOOT-005 Terms (Bangla) | 200 | `'1'` | Content test fails everywhere: after migration 005 (applied locally 2026-12-08) the column exists, but there is no approved Bangla text; before migration 005 the code was `'0'` from a missing-column SQL error |
 | All `Negative` requests | 401 | `'-1'` | Pass |
 
 The two APP-BOOT-005 failures are expected until the blockers in

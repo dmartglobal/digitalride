@@ -13,9 +13,9 @@ Batch membership is by API ID prefix, so every endpoint in `API_INVENTORY.csv` b
 | Batch | State | Result |
 | --- | --- | --- |
 | REC-B00 | Accepted for local testing (technical lead, `4643e5c`) | Shared Postman authentication modes, separate customer and driver sessions, body and response modes, negative-test configuration (`docs/API_TESTING.md`). Technical lead's Postman Desktop run: 25 requests, 107 assertions, 105 passed, 2 expected failures, 0 errors. 2026-12-08: `X-DR-Requires` added (optional prerequisites). Driver session handling still verified only with a local mock: driver login is REC-B04. |
-| REC-B01 | Closure prepared, awaiting review | APP-BOOT-001 to 004 BACKEND_VERIFIED and passed in Postman Desktop. APP-BOOT-005 BLOCKED: migration 005 (`tbl_cms_pages.contents_bn`) prepared and tested on a disposable database, not applied; approved Bangla text and confirmation of the English text needed (KI-DEF-018, KI-DEP-005, KI-DEP-006). Postman diagnostic corrected. Report: `reports/REC-B01_CLOSURE.md`, `reports/REC-TEST-002.md`. |
-| REC-B02 | Executed, awaiting review | CUS-AUTH-002 and 003 BACKEND_VERIFIED; CUS-AUTH-004 and 005 re-verified (session replacement confirmed); CUS-AUTH-001 BLOCKED (approved static OTP test numbers needed, KI-DEP-007). 20 Postman requests added. Report: `reports/REC-B02_REPORT.md`. |
-| REC-B03 | Not started | Waits for the technical lead's review of REC-B01 closure and REC-B02. |
+| REC-B01 | Closure prepared and committed (`41a15ec`); migration 005 applied locally 2026-12-08 | APP-BOOT-001 to 004 BACKEND_VERIFIED and passed in Postman Desktop. APP-BOOT-005 still BLOCKED on content: migration 005 (`tbl_cms_pages.contents_bn`) applied to the local database (decision 5, verified: backup, idempotent, existing rows and English content unchanged, column NULL); approved Bangla text and confirmation of the English text still needed (KI-DEF-018, KI-DEP-005, KI-DEP-006). Report: `reports/REC-B01_CLOSURE.md`, `reports/REC-TEST-002.md`. |
+| REC-B02 | Committed (`41a15ec`); CUS-AUTH-001 verified 2026-12-08 via the approved fixture | CUS-AUTH-002 and 003 BACKEND_VERIFIED; CUS-AUTH-004 and 005 re-verified (session replacement; inactive and nameless login via fixtures). CUS-AUTH-001 now BACKEND_VERIFIED through the development static OTP fixture (decision 1): static path returns OTP 1234 without SMS; the no-fixture path fails closed on the isolated network. Real SMS not tested by design. Report: `reports/REC-B02_REPORT.md`. |
+| REC-B03 | Executed, awaiting review (uncommitted) | All six endpoints BACKEND_VERIFIED: CUS-PRO-001/002, CUS-SES-001/002/003/004. Inactive (`'3'`) and nameless (`12`) login verified with fixtures (decision 2). Session behaviour confirmed: logout blanks the token and keeps the device row; login replaces the session. New findings KI-SEC-014 to 016 and KI-DEF-023 to 029. 26 Postman requests added (collection now 71). Report: `reports/REC-B03_REPORT.md`. |
 
 ## Batches
 
@@ -23,8 +23,8 @@ Batch membership is by API ID prefix, so every endpoint in `API_INVENTORY.csv` b
 | --- | --- | --- | ---: | ---: | ---: | ---: | --- |
 | REC-B00 | Shared Postman authentication foundation | Collection only | 0 | | | | |
 | REC-B01 | Application bootstrap and public configuration | APP-BOOT | 5 | 4 | 1 | 0 | APP-BOOT-005 |
-| REC-B02 | Customer authentication | CUS-AUTH | 5 | 4 | 1 | 0 | CUS-AUTH-001 |
-| REC-B03 | Customer profile and session | CUS-PRO, CUS-SES | 6 | 2 | 4 | 0 | |
+| REC-B02 | Customer authentication | CUS-AUTH | 5 | 4 | 1 | 0 | none (CUS-AUTH-001 verified via fixture) |
+| REC-B03 | Customer profile and session | CUS-PRO, CUS-SES | 6 | 2 | 4 | 0 | none (all six verified) |
 | REC-B04 | Driver authentication, profile and session | DRV-AUTH, DRV-PRO, DRV-SES | 19 | 6 | 7 | 6 | DRV-PRO-001 |
 | REC-B05 | Vehicle and service discovery | CUS-VEH, DRV-VEH | 9 | 1 | 6 | 2 | |
 | REC-B06 | Driver availability and location | DRV-AVL, DRV-LOC | 9 | 2 | 1 | 6 | |
@@ -36,7 +36,7 @@ Batch membership is by API ID prefix, so every endpoint in `API_INVENTORY.csv` b
 | REC-B12 | Referral, promotions and campaigns | CUS-PROMO, DRV-INC, REF-BON, CMP-DRV | 20 | 0 | 1 | 19 | CUS-PROMO-004, DRV-INC-001 |
 | REC-B13 | Parcel and Bus Coach | PAR, BUS | 22 | 0 | 0 | 22 | |
 | REC-B14 | Internal and administrative services | INT-CACHE, INT-DOC, INT-OPS | 15 | 0 | 1 | 14 | |
-| **Total** | | | **175** | **34** | **47** | **94** | **8** |
+| **Total** | | | **175** | **34** | **47** | **94** | **7** |
 
 B04 includes driver session endpoints (logout, device) because they share the driver token. B10 adds support endpoints and B14 adds internal endpoints, which the preliminary batch list did not name.
 
@@ -47,7 +47,7 @@ B04 includes driver session endpoints (logout, device) because they share the dr
 | REC-B00 | Nothing | Approve the shared authentication design (`API_TESTING_STANDARD.md`) |
 | REC-B01 | B00 | Approve terms content and a `contents_bn` migration for APP-BOOT-005 (KI-DEF-018, KI-DEP-005); confirm version values and service cities (KI-Q-010, KI-Q-011) |
 | REC-B02 | B00. Signup and login are already backend-verified | Seed test numbers in `tbl_static_otp` for OTP without SMS; fix or defer KI-DEF-002 (referral branch) |
-| REC-B03 | B02 | Accept or fix KI-SEC-001 (role not enforced) for the demo |
+| REC-B03 | B02 (done) | Decisions 1-6 given 2026-12-08; all six endpoints verified. KI-SEC-001 and the new KI-SEC-014/015 are accepted for local development only and go to the authentication remediation plan before public deployment (decision 3) |
 | REC-B04 | B00 (driver session) | Recover or stub `getDriverSettlementAmount` (KI-DEF-001); seed an approved demo driver (details, documents, vehicle, bank info) |
 | REC-B05 | B01 | How to fill the Redis vehicle cache locally (KI-DEP-004) |
 | REC-B06 | B04 | Fix KI-DEF-011 (`UPDATE` without `WHERE` in `serviceonoff`) before multi-driver testing |

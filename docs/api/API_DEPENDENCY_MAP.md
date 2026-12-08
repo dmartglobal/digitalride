@@ -75,9 +75,9 @@ The live local database (87 tables, schema = bootstrap = dump + migrations 001-0
 | MISSING_PROCEDURE | `RideTargetBonusAchivementByUserId` | DRV-INC-001 | |
 | MISSING_PROCEDURE | `GenerateUniqueValue` | CUS-PROMO-004 | |
 | MISSING_COLUMN | `tbl_vehicle.order_in` | CUS-FARE-001, CUS-FARE-002 | P0 fare estimation |
-| MISSING_COLUMN | `tbl_referral_bonus.city_id` | CUS-AUTH-004, DRV-AUTH-004 | Referral branch only |
-| MISSING_COLUMN | `tbl_cms_pages.contents_bn` | APP-BOOT-005 | Bangla terms. Migration 005 proposed (2026-12-08), not applied |
-| REQUIRES_APPROVED_TEST_DATA | `tbl_static_otp` | CUS-AUTH-001, DRV-AUTH-001 | Static OTP numbers, so OTP can be tested without SMS (KI-DEP-007) |
+| MISSING_COLUMN | `tbl_referral_bonus.city_id` | CUS-AUTH-004, DRV-AUTH-004 | Referral branch only; deferred to REC-B12 (decision 4) |
+| RESOLVED_LOCALLY | `tbl_cms_pages.contents_bn` | APP-BOOT-005 | Bangla terms. Migration 005 applied to the local database 2026-12-08 (decision 5). Column present and NULL; approved content still needed (KI-DEP-005) |
+| REQUIRES_APPROVED_TEST_DATA | `tbl_static_otp` | CUS-AUTH-001, DRV-AUTH-001 | Static OTP numbers, so OTP can be tested without SMS (KI-DEP-007). Development fixture `testing/fixtures/rec-b03_fixtures.sql` approved for local use (decision 1). Admin entity expects `insert_by`, not `otp` (KI-DEP-010) |
 | REQUIRES_APPROVED_CONTENT | `tbl_cms_pages` | APP-BOOT-005 | Approved Bangla terms; confirmation of the English terms (KI-DEP-005, KI-DEP-006) |
 | MISSING_VIEW | None | | No views are referenced |
 | REQUIRES_SEED_DATA | 67 of the 72 referenced tables are empty | 123 endpoints | Only `tbl_api_version`, `tbl_city`, `tbl_vehicle`, `tbl_user`, `tbl_user_device` have rows |
@@ -89,16 +89,26 @@ The rebuilt MySQL image does not change an existing volume. Any future schema fi
 
 ## Administration system dependencies
 
-Found while recovering the backend; for the technical lead's parallel recovery of the .NET admin panel (`adminpanel_digitalride`) and AngularJS frontend (`adminpanel_frontend`). Nothing in this repository writes these tables or values.
+Found while recovering the backend; for the technical lead's parallel recovery of the .NET admin panel (`adminpanel_digitalride`, baseline `723cb55`) and AngularJS frontend (`adminpanel_frontend`, baseline `cb5062f`). Nothing in this repository writes these tables or values. The admin repositories were read as reference only, not modified.
+
+### Cross-repository findings (2026-12-08, read-only)
+
+- **CMS / `tbl_cms_pages`.** The admin `CmsPages` entity (`Common.Core/Models/EntityModels/CmsPages.cs`) has `id, page_name, title, contents (byte[]), user_type, insertdate`. It does **not** have `contents_bn`, and the recovered table does **not** have `user_type`. The admin CMS controller (`DigitalRide.Api/Controllers/Common/CmsPageController.cs`) writes `contents` with `Encoding.ASCII.GetBytes` (line 86) and reads it with `Encoding.UTF8.GetString` (line 161), and reads lists through a `getallCmsPageview` database view (lines 194, 252). Routes are under `api/Common/CmsPages` (the AngularJS `termsAndCondition.service.ts` calls `.../Update`, `/UpdateStatus`, `/GetAll`). So the admin panel does not populate the Bangla column, and the production origin of `contents_bn` is still unknown (KI-Q-009). The ASCII-write / UTF-8-read mismatch means non-ASCII terms would be corrupted on save by the current admin code — worth flagging for admin recovery.
+- **Settlement procedures.** `SettlementManagement.Data/Repositories/SettlementRepository.cs` `CALL`s five stored procedures: `getDriverSettlementAmount` (line 55; shared with the mobile backend, KI-DEF-001), `GetAllDriverSettlementByDriverIdAndDate` (23), `GetDriversSettelementDataNew` (35), `GetDriversSettelementTotalCountSP` (70) and `GetSettlementByFleetSP` (84). None are in the dump, bootstrap or migrations.
+- **Database objects overall.** The admin backend references about **70 database views** (names ending `View`/`view`, e.g. `getallcustomerview`, `getalldriverview`, `getallCmsPageview`, `getAllReferralBonusView`, `getAllReferralUseView`) and about **55 stored procedures** (`CALL ...`, e.g. `GetDashboardData`, `GetRideByIdSP`, `getDriverSettlementAmount`). The mobile API uses none of the views and only four of the procedures (KI-DEF-001). The recovered database defines **0 views and 0 routines**, so the admin panel will not run against it until these are restored from a production `mysqldump --routines --triggers` or the DBA (KI-Q-004, KI-DEP-009).
+- **Logout / session.** The admin customer `logout` (`CustomerExtendController.cs`) calls `UpdateUserDeviceTokenToEmpty`, which **removes** the device row (`UserDeviceService.cs:65-73`), whereas the mobile backend blanks the token and keeps the row. Either way the plaintext token is cleared; the mobile backend's blank-token behaviour is what enables KI-SEC-014.
+- **Customer deactivation.** The admin `CustomerController.UpdateStatus` (lines 146-165) toggles `status` between `Active` and `Inactive` only; it does not clear sessions, which is why a deactivated customer's existing token still passes the mobile middleware (KI-SEC-015).
+- **`tbl_static_otp` schema.** The admin `OtpGenerator` entity maps the table to `id, country_code, phone, user_type, insert_by, insertdate` — `insert_by` but no `otp` column; the recovered table has `otp` and no `insert_by` (KI-DEP-010).
 
 | Dependency | Backend use | What to look for in the admin system | Found in |
 | --- | --- | --- | --- |
-| `tbl_cms_pages` (terms, privacy policy, about us) | APP-BOOT-005 reads row id 1 (`contents`, `contents_bn`) | CMS editor: the `contents_bn` column definition, which page ids it writes, whether Bangla is edited there | REC-B01 |
-| `tbl_static_otp` | CUS-AUTH-001 (and driver OTP) returns OTP 1234 for listed numbers | Whether the panel maintains static OTP numbers, and for which user types | REC-B02 |
+| `tbl_cms_pages` (terms, privacy policy, about us) | APP-BOOT-005 reads row id 1 (`contents`, `contents_bn`) | CMS editor confirmed (`CmsPageController`, `getallCmsPageview`); still open: where `contents_bn` comes from, since the admin entity lacks it (KI-Q-009) | REC-B01, REC-B03 |
+| `tbl_static_otp` | CUS-AUTH-001 (and driver OTP) returns OTP 1234 for listed numbers | Admin maintains it (`OtpGenerator`); confirm the production column set (`otp` vs `insert_by`, KI-DEP-010) | REC-B02, REC-B03 |
 | Customer `status` (`Active`, `Inactive`, `Deleted`, `Not Approved`) | CUS-AUTH-005 answers `'3'` for any non-Active customer | Who deactivates or deletes customers, and whether `Not Approved` is used for customers | REC-B02 |
 | `tbl_referral_bonus` (amount, limits, percentages, by user type, vehicle and city) | Signup referral branch (KI-DEF-002 needs `city_id`) | The table definition including `city_id`, and the referral bonus rules screen | REC-B02 |
 | `tbl_api_version`, `tbl_city` | APP-BOOT-001 to 004 | Version and service-city maintenance (KI-Q-010, KI-Q-011) | REC-B01 |
-| Missing stored procedures | DRV-PRO-001, DRV-HIST-004, DRV-INC-001, CUS-PROMO-004 | Their definitions or callers (KI-DEF-001, KI-Q-004) | REC-API-001 |
+| Missing stored procedures and views | DRV-PRO-001, DRV-HIST-004, DRV-INC-001, CUS-PROMO-004; whole admin panel | ~55 procedures and ~70 views referenced by the admin backend, 0 defined in the recovered DB. Restore from a production `mysqldump --routines --triggers` (KI-DEF-001, KI-DEP-009, KI-Q-004) | REC-API-001, REC-B03 |
+| Session clearing on logout / deactivation | All session endpoints | Admin logout removes the device row; deactivation changes `status` only. Align with the auth remediation plan (KI-SEC-014, KI-SEC-015) | REC-B03 |
 
 ## External integrations
 

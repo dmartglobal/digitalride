@@ -1263,7 +1263,7 @@
                   }
                 },
                 "url": "{{base_url}}/customer/otp_verification",
-                "description": "Skipped unless static_otp_phone and static_otp_country_code are set. Set them ONLY to a number that has a tbl_static_otp row with user_type customer: for any other number the backend tries to send a real SMS through the production provider (blocked only by the isolated Docker network). The static path returns OTP 1234 without SMS. BLOCKED locally until a static test number is approved and provisioned (KI-DEP-007). Contract: docs/api/contracts/customer-authentication/CUS-AUTH-001.md"
+                "description": "Skipped unless static_otp_phone and static_otp_country_code are set. Load testing/fixtures/rec-b03_fixtures.sql first, then set static_otp_country_code = +880 and static_otp_phone = 1099000001 (synthetic, unassigned range). Expected: code \"1\", data.otp \"1234\", no SMS. Never set them to a number without a tbl_static_otp row (user_type customer): the backend would then try a real SMS through the production provider, which only the isolated Docker network blocks. Run only against the Docker stack, never against an API started on the host. Remove the fixture afterwards with rec-b03_fixtures_cleanup.sql. Contract: docs/api/contracts/customer-authentication/CUS-AUTH-001.md"
               },
               "event": [
                 {
@@ -1497,6 +1497,141 @@
                 "url": "{{base_url}}/customer/login",
                 "description": "Login using the registered synthetic customer email. Stores customer_id and customer_token."
               },
+              "response": []
+            },
+            {
+              "name": "CUS-AUTH-005 — Login — Inactive Customer (Fixture)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-DR-Auth",
+                    "value": "API_KEY_ONLY",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "X-DR-Negative",
+                    "value": "BUSINESS_ERROR",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "X-DR-Expect-Code",
+                    "value": "3",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "X-DR-Expect-Code-Type",
+                    "value": "string",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "X-DR-Requires",
+                    "value": "fixture_inactive_email",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "Accept-Language",
+                    "value": "en",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"email\": \"{{fixture_inactive_email}}\",\n    \"device_type\": \"{{device_type}}\",\n    \"device_token\": \"{{device_token}}\",\n    \"device_name\": \"{{device_name}}\",\n    \"os_version\": \"{{os_version}}\",\n    \"uuid\": \"{{device_uuid}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{base_url}}/customer/login",
+                "description": "Skipped unless fixture_inactive_email is set. Load testing/fixtures/rec-b03_fixtures.sql and set fixture_inactive_email = recovery+fixture-inactive@example.test. Expected: code \"3\" (string), \"Your account has been inactivated...\", no data, no token; no tbl_user_device row is created. Contract: docs/api/contracts/customer-authentication/CUS-AUTH-005.md"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const r = JSON.parse(pm.variables.get('dr_response') || 'null');",
+                      "pm.test('no session is issued to an inactive customer', function () {",
+                      "    pm.expect(r.data === undefined || r.data === null, 'data must be absent').to.eql(true);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "CUS-AUTH-005 — Login — Customer Without Name (Fixture)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-DR-Auth",
+                    "value": "API_KEY_ONLY",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "X-DR-Expect-Code",
+                    "value": "12",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "X-DR-Expect-Code-Type",
+                    "value": "number",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "X-DR-Requires",
+                    "value": "fixture_nameless_email",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "Accept-Language",
+                    "value": "en",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"email\": \"{{fixture_nameless_email}}\",\n    \"device_type\": \"{{device_type}}\",\n    \"device_token\": \"{{device_token}}\",\n    \"device_name\": \"{{device_name}}\",\n    \"os_version\": \"{{os_version}}\",\n    \"uuid\": \"{{device_uuid}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{base_url}}/customer/login",
+                "description": "Skipped unless fixture_nameless_email is set. Load testing/fixtures/rec-b03_fixtures.sql and set fixture_nameless_email = recovery+fixture-nameless@example.test. Expected: code 12 (number) with a token and the profile; the app is expected to ask for the name. The message is the untranslated key text_customer_detail_found (KI-DEF-009). The session belongs to the fixture account and is not stored, so customer_token is unchanged. Contract: docs/api/contracts/customer-authentication/CUS-AUTH-005.md"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const r = JSON.parse(pm.variables.get('dr_response') || 'null');",
+                      "pm.test('session issued and name is empty', function () {",
+                      "    pm.expect(r.data).to.be.an('object');",
+                      "    pm.expect(r.data.token).to.be.a('string').and.not.empty;",
+                      "    pm.expect(r.data.name).to.eql('');",
+                      "    pm.expect(r.data).to.not.have.property('password');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
               "response": []
             },
             {
@@ -2287,6 +2422,939 @@
                     },
                     "url": "{{base_url}}/customer/signup",
                     "description": "name omitted. Expected: HTTP 200, code 0. No customer is created."
+                  },
+                  "response": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "01.02 — Customer: Profile and Account",
+          "description": "REC-B03. Signed-in customer profile. Needs the customer session from 01.01.",
+          "item": [
+            {
+              "name": "CUS-PRO-001 — Customer Details",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-DR-Auth",
+                    "value": "CUSTOMER_SESSION",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "X-DR-Expect-Code-Type",
+                    "value": "number",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "Accept-Language",
+                    "value": "en",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{base_url}}/customer/details",
+                "description": "Profile of the signed-in customer (tbl_user row of the session). Expected: code 1 (number), data is the full user row without password and token. Read-only. Contract: docs/api/contracts/customer-profile-session/CUS-PRO-001.md"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const r = JSON.parse(pm.variables.get('dr_response') || 'null');",
+                      "pm.test('data is the signed-in customer without secrets', function () {",
+                      "    pm.expect(r.data).to.be.an('object');",
+                      "    pm.expect(String(r.data.id)).to.eql(String(pm.environment.get('customer_id')));",
+                      "    pm.expect(r.data.user_type).to.eql('Customer');",
+                      "    pm.expect(r.data).to.not.have.property('password');",
+                      "    pm.expect(r.data).to.not.have.property('token');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "CUS-PRO-002 — Edit Profile",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-DR-Auth",
+                    "value": "CUSTOMER_SESSION",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "X-DR-Expect-Code-Type",
+                    "value": "number",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "Accept-Language",
+                    "value": "en",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"name\": \"Recovery Customer Edited\",\n    \"email\": \"{{customer_email}}\",\n    \"country_code\": \"{{customer_country_code}}\",\n    \"phone\": \"{{customer_phone}}\",\n    \"emergency_country_code\": \"+880\",\n    \"emergency_phone\": \"107{{$timestamp}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{base_url}}/customer/edit_profile",
+                "description": "Updates name, email, phone and emergency contact of the signed-in customer. Keeps the registered email and phone so later requests still match. Expected: code 1 (number), data is the updated profile. Contract: docs/api/contracts/customer-profile-session/CUS-PRO-002.md"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const r = JSON.parse(pm.variables.get('dr_response') || 'null');",
+                      "pm.test('profile shows the new name and emergency contact', function () {",
+                      "    pm.expect(r.data).to.be.an('object');",
+                      "    pm.expect(String(r.data.id)).to.eql(String(pm.environment.get('customer_id')));",
+                      "    pm.expect(r.data.name).to.eql('Recovery Customer Edited');",
+                      "    pm.expect(r.data.emergency_country_code).to.eql('+880');",
+                      "    pm.expect(String(r.data.emergency_phone)).to.match(/^107[0-9]+$/);",
+                      "    pm.expect(r.data).to.not.have.property('password');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Negative",
+              "item": [
+                {
+                  "name": "CUS-PRO-002 — Edit Profile — Missing Name",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "CUSTOMER_SESSION",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "MISSING_FIELD",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n    \"email\": \"{{customer_email}}\",\n    \"country_code\": \"{{customer_country_code}}\",\n    \"phone\": \"{{customer_phone}}\",\n    \"emergency_country_code\": \"+880\",\n    \"emergency_phone\": \"107{{$timestamp}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/edit_profile",
+                    "description": "name omitted. Expected: HTTP 200, code \"0\", \"The name field is required\". Profile unchanged."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "CUS-PRO-001 — Customer Details — Missing Token",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "CUSTOMER_SESSION",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "MISSING_TOKEN",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/details",
+                    "description": "No token header. Expected: HTTP 401, code -1, \"Invalid token\". Nothing is changed."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "CUS-PRO-001 — Customer Details — Invalid Token",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "CUSTOMER_SESSION",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "INVALID_TOKEN",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/details",
+                    "description": "Well-formed but unknown token. Expected: HTTP 401, code -1, \"Invalid token\". Nothing is changed."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "CUS-PRO-002 — Edit Profile — Missing Token",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "CUSTOMER_SESSION",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "MISSING_TOKEN",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n    \"name\": \"Recovery Customer Edited\",\n    \"email\": \"{{customer_email}}\",\n    \"country_code\": \"{{customer_country_code}}\",\n    \"phone\": \"{{customer_phone}}\",\n    \"emergency_country_code\": \"+880\",\n    \"emergency_phone\": \"107{{$timestamp}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/edit_profile",
+                    "description": "No token header. Expected: HTTP 401, code -1, \"Invalid token\". Nothing is changed."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "CUS-PRO-002 — Edit Profile — Invalid Token",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "CUSTOMER_SESSION",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "INVALID_TOKEN",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n    \"name\": \"Recovery Customer Edited\",\n    \"email\": \"{{customer_email}}\",\n    \"country_code\": \"{{customer_country_code}}\",\n    \"phone\": \"{{customer_phone}}\",\n    \"emergency_country_code\": \"+880\",\n    \"emergency_phone\": \"107{{$timestamp}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/edit_profile",
+                    "description": "Well-formed but unknown token. Expected: HTTP 401, code -1, \"Invalid token\". Nothing is changed."
+                  },
+                  "response": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "01.03 — Customer: Device and Session Management",
+          "description": "REC-B03. Device, UUID and location updates, logout, and sign-in again. Logout ends customer_token; the folder signs in again before its Negative requests.",
+          "item": [
+            {
+              "name": "CUS-SES-001 — Update Device",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-DR-Auth",
+                    "value": "CUSTOMER_SESSION",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "X-DR-Expect-Code-Type",
+                    "value": "number",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "Accept-Language",
+                    "value": "en",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"device_token\": \"{{device_token}}-refreshed\",\n    \"device_type\": \"{{device_type}}\",\n    \"device_name\": \"{{device_name}}\",\n    \"os_version\": \"{{os_version}}\",\n    \"uuid\": \"{{device_uuid}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{base_url}}/customer/update_device",
+                "description": "Updates the push token and device details on the session's tbl_user_device row. The session token is kept. Expected: code 1 (number), \"Device details updated successfully\", no data. The response is sent before the update finishes (KI-DEF-024). Contract: docs/api/contracts/customer-profile-session/CUS-SES-001.md"
+              },
+              "response": []
+            },
+            {
+              "name": "CUS-SES-002 — Update UUID",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-DR-Auth",
+                    "value": "CUSTOMER_SESSION",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "X-DR-Expect-Code-Type",
+                    "value": "number",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "Accept-Language",
+                    "value": "en",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"uuid\": \"{{device_uuid}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{base_url}}/customer/update_uuid",
+                "description": "Stores the device UUID on the session's tbl_user_device row. Expected: code 1 (number), data \"success\"; the message is the uuid value itself (KI-DEF-026). Contract: docs/api/contracts/customer-profile-session/CUS-SES-002.md"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const r = JSON.parse(pm.variables.get('dr_response') || 'null');",
+                      "pm.test('data is \"success\"', function () {",
+                      "    pm.expect(r.data).to.eql('success');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "CUS-SES-003 — Update Location",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-DR-Auth",
+                    "value": "CUSTOMER_SESSION",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "X-DR-Expect-Code-Type",
+                    "value": "number",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "Accept-Language",
+                    "value": "en",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"location\": \"Recovery test location (synthetic)\",\n    \"latitude\": \"23.780573\",\n    \"longitude\": \"90.416615\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{base_url}}/customer/update_location",
+                "description": "Stores location text and coordinates on the customer's tbl_user row. Expected: code 1 (number), data echoes the stored fields. Contract: docs/api/contracts/customer-profile-session/CUS-SES-003.md"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const r = JSON.parse(pm.variables.get('dr_response') || 'null');",
+                      "pm.test('data echoes the location', function () {",
+                      "    pm.expect(r.data).to.be.an('object');",
+                      "    pm.expect(r.data.latitude).to.eql('23.780573');",
+                      "    pm.expect(r.data.longitude).to.eql('90.416615');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "CUS-SES-004 — Logout",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-DR-Auth",
+                    "value": "CUSTOMER_SESSION",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "X-DR-Expect-Code-Type",
+                    "value": "number",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "Accept-Language",
+                    "value": "en",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{base_url}}/customer/logout",
+                "description": "Ends the session: tbl_user.login = Offline, tbl_user_device.token and device_token set to empty. Expected: code 1 (number), \"You are logout\". The stored customer_token stops working; the next two requests check that and sign in again. Contract: docs/api/contracts/customer-profile-session/CUS-SES-004.md"
+              },
+              "response": []
+            },
+            {
+              "name": "CUS-SES-004 — Details After Logout (Token Rejected)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-DR-Auth",
+                    "value": "CUSTOMER_SESSION",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "X-DR-Negative",
+                    "value": "BUSINESS_ERROR",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "X-DR-Expect-Status",
+                    "value": "401",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "X-DR-Expect-Code",
+                    "value": "-1",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "Accept-Language",
+                    "value": "en",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{base_url}}/customer/details",
+                "description": "Sends the token that Logout just ended, after a 1-second wait. Expected: HTTP 401, code -1, \"Invalid token\". The wait is needed because logout answers before its database updates finish: for about 50 ms after the response the old token still works (KI-DEF-027). Contract: docs/api/contracts/customer-profile-session/CUS-SES-004.md"
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Logout responds before it clears the token (KI-DEF-027); wait so this checks the settled state.",
+                      "setTimeout(function () {}, 1000);"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "CUS-SES-004 — Login Again After Logout",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-DR-Auth",
+                    "value": "API_KEY_ONLY",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "X-DR-Save-Session",
+                    "value": "customer",
+                    "type": "text",
+                    "description": "Postman test configuration; removed before sending"
+                  },
+                  {
+                    "key": "Accept-Language",
+                    "value": "en",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"country_code\": \"{{customer_country_code}}\",\n    \"phone\": \"{{customer_phone}}\",\n    \"device_type\": \"{{device_type}}\",\n    \"device_token\": \"{{device_token}}\",\n    \"device_name\": \"{{device_name}}\",\n    \"os_version\": \"{{os_version}}\",\n    \"uuid\": \"{{device_uuid}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{base_url}}/customer/login",
+                "description": "Signs the same customer in again after logout and stores the new customer_token for later requests. Contract: docs/api/contracts/customer-authentication/CUS-AUTH-005.md"
+              },
+              "response": []
+            },
+            {
+              "name": "Negative",
+              "item": [
+                {
+                  "name": "CUS-SES-001 — Update Device — Missing Device Token",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "CUSTOMER_SESSION",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "MISSING_FIELD",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n    \"device_type\": \"{{device_type}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/update_device",
+                    "description": "device_token omitted. Expected: HTTP 200, code \"0\", \"The device token field is required\"."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "CUS-SES-002 — Update UUID — Missing UUID",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "CUSTOMER_SESSION",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "MISSING_FIELD",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/update_uuid",
+                    "description": "uuid omitted. Expected: HTTP 200, code \"0\", \"The uuid field is required\"."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "CUS-SES-003 — Update Location — Empty Body",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "CUSTOMER_SESSION",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "BUSINESS_ERROR",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Expect-Code",
+                        "value": "0",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Expect-Code-Type",
+                        "value": "number",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/update_location",
+                    "description": "No location fields. Existing behaviour: code 0 (number), \"Location not updated.\", caused by an SQL syntax error (empty SET) (KI-DEF-025). Nothing is changed."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "CUS-SES-001 — Update Device — Missing Token",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "CUSTOMER_SESSION",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "MISSING_TOKEN",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n    \"device_token\": \"{{device_token}}-refreshed\",\n    \"device_type\": \"{{device_type}}\",\n    \"device_name\": \"{{device_name}}\",\n    \"os_version\": \"{{os_version}}\",\n    \"uuid\": \"{{device_uuid}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/update_device",
+                    "description": "No token header. Expected: HTTP 401, code -1, \"Invalid token\". Nothing is changed."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "CUS-SES-001 — Update Device — Invalid Token",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "CUSTOMER_SESSION",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "INVALID_TOKEN",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n    \"device_token\": \"{{device_token}}-refreshed\",\n    \"device_type\": \"{{device_type}}\",\n    \"device_name\": \"{{device_name}}\",\n    \"os_version\": \"{{os_version}}\",\n    \"uuid\": \"{{device_uuid}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/update_device",
+                    "description": "Well-formed but unknown token. Expected: HTTP 401, code -1, \"Invalid token\". Nothing is changed."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "CUS-SES-002 — Update UUID — Missing Token",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "CUSTOMER_SESSION",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "MISSING_TOKEN",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n    \"uuid\": \"{{device_uuid}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/update_uuid",
+                    "description": "No token header. Expected: HTTP 401, code -1, \"Invalid token\". Nothing is changed."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "CUS-SES-002 — Update UUID — Invalid Token",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "CUSTOMER_SESSION",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "INVALID_TOKEN",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n    \"uuid\": \"{{device_uuid}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/update_uuid",
+                    "description": "Well-formed but unknown token. Expected: HTTP 401, code -1, \"Invalid token\". Nothing is changed."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "CUS-SES-003 — Update Location — Missing Token",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "CUSTOMER_SESSION",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "MISSING_TOKEN",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n    \"location\": \"Recovery test location (synthetic)\",\n    \"latitude\": \"23.780573\",\n    \"longitude\": \"90.416615\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/update_location",
+                    "description": "No token header. Expected: HTTP 401, code -1, \"Invalid token\". Nothing is changed."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "CUS-SES-003 — Update Location — Invalid Token",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "CUSTOMER_SESSION",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "INVALID_TOKEN",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n    \"location\": \"Recovery test location (synthetic)\",\n    \"latitude\": \"23.780573\",\n    \"longitude\": \"90.416615\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/update_location",
+                    "description": "Well-formed but unknown token. Expected: HTTP 401, code -1, \"Invalid token\". Nothing is changed."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "CUS-SES-004 — Logout — Missing Token",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "CUSTOMER_SESSION",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "MISSING_TOKEN",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/logout",
+                    "description": "No token header. Expected: HTTP 401, code -1, \"Invalid token\". Nothing is changed."
+                  },
+                  "response": []
+                },
+                {
+                  "name": "CUS-SES-004 — Logout — Invalid Token",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "X-DR-Auth",
+                        "value": "CUSTOMER_SESSION",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      },
+                      {
+                        "key": "X-DR-Negative",
+                        "value": "INVALID_TOKEN",
+                        "type": "text",
+                        "description": "Postman test configuration; removed before sending"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": "{{base_url}}/customer/logout",
+                    "description": "Well-formed but unknown token. Expected: HTTP 401, code -1, \"Invalid token\". Nothing is changed."
                   },
                   "response": []
                 }

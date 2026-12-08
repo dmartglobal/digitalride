@@ -115,9 +115,9 @@ Whitelist entries that match no registered route: `forgotpassword`, `success`, `
 
 | Status | Endpoints |
 | --- | ---: |
-| BACKEND_VERIFIED | 8 |
-| BLOCKED | 8 |
-| DISCOVERED | 159 |
+| BACKEND_VERIFIED | 15 |
+| BLOCKED | 7 |
+| DISCOVERED | 153 |
 
 BLOCKED means a source-confirmed missing database object or required content sits on the endpoint's main path: a missing stored procedure, the missing column `tbl_vehicle.order_in` in fare estimation, or the missing column `tbl_cms_pages.contents_bn` and terms content (APP-BOOT-005). See `API_KNOWN_ISSUES.md`.
 
@@ -134,9 +134,19 @@ BLOCKED means a source-confirmed missing database object or required content sit
 | CUS-AUTH-003 | `POST /api/v1/customer/verify_referral_code` | 2026-12-08: own code of a synthetic customer `1` (number) with `{id, referral_code}`, id equal to the owner; lower-case code also matches; unknown code `0` (number); missing code `'0'`; api-key negatives HTTP 401. Read-only. Contract: `contracts/customer-authentication/CUS-AUTH-003.md`. | Saiful's Postman Desktop run; mobile app test. |
 | CUS-AUTH-005 | `POST /api/v1/customer/login` | Phone login and email login: code `1` with token and no password; unknown customer `'11'`; missing device_type and phone `'0'`. Session token in the response matched `tbl_user_device.token`; one device row per customer after login. Regression 2026-12-07 as for CUS-AUTH-004. | Inactive customer (`'3'`) and customer without name (`12`) need data changes; Postman Desktop run by Saiful; mobile app test. 2026-12-08: each login replaces the session (old token rejected HTTP 401 by `customer/details`, one `tbl_user_device` row); phone with a leading 0 and upper-case email with spaces log in; wrong country code `'11'`. Contract: `contracts/customer-authentication/CUS-AUTH-005.md`. |
 
-Blocked in REC-B01: APP-BOOT-005 `terms_and_condition`: Bangla `'0'` everywhere (column `contents_bn` missing, migration 005 proposed); English returns content only where `tbl_cms_pages` row id 1 exists, and that text needs company confirmation. See KI-DEF-018, KI-DEF-019, KI-DEP-005, KI-DEP-006.
+Blocked in REC-B01: APP-BOOT-005 `terms_and_condition`: migration 005 added `tbl_cms_pages.contents_bn` to the local database (2026-12-08), so the Bangla request no longer fails in SQL. Both languages still need approved company content: Bangla terms do not exist, and the English text needs company confirmation. See KI-DEF-018, KI-DEF-019, KI-DEP-005, KI-DEP-006.
 
-Blocked in REC-B02: CUS-AUTH-001 `otp_verification`: OTP issuance needs an approved static test number in `tbl_static_otp` (empty) or the SMS provider, which local testing must not contact. Validation and api-key negatives pass. See KI-DEP-007, KI-SEC-011.
+### Verified 2026-12-08: REC-B02 follow-up and REC-B03
+
+| API ID | Endpoint | Evidence (Docker gateway) | Outstanding acceptance cases |
+| --- | --- | --- | --- |
+| CUS-AUTH-001 | `POST /api/v1/customer/otp_verification` | 2026-12-08, baseline `41a15ec`: with the development fixture (`testing/fixtures/rec-b03_fixtures.sql`, synthetic +880 1099000001) code '1' and OTP 1234 in `en` and `bn`, also with a leading 0; without a fixture row the SMS attempt fails closed on the isolated network (code '0' in 9 ms, provider hosts unresolvable). Validation and api-key negatives pass. Contract: `contracts/customer-authentication/CUS-AUTH-001.md`. | Real SMS delivery (not tested by design); Postman Desktop run by Saiful; mobile app test. |
+| CUS-PRO-001 | `POST /api/v1/customer/details` | 2026-12-08: own profile, code 1 (number), no password or token; `bn` message; empty body works; deactivated account 2; missing and invalid token HTTP 401. Contract: `contracts/customer-profile-session/CUS-PRO-001.md`. | Postman Desktop run by Saiful; mobile app test. |
+| CUS-PRO-002 | `POST /api/v1/customer/edit_profile` | 2026-12-08: name and emergency contact updated (DB verified); email and phone of another customer '0' with no change; missing fields '0'; non-numeric emergency phone 0 (number); invalid email format accepted (KI-DEF-028). Contract: `contracts/customer-profile-session/CUS-PRO-002.md`. | Email or phone change without verification (KI-SEC-016); profile image path (KI-DEF-023); Saiful's run; mobile test. |
+| CUS-SES-001 | `POST /api/v1/customer/update_device` | 2026-12-08: device row updated, session token kept (DB verified); over-long os_version silently cut to 8 characters; missing device_token '0'; token negatives 401. Contract: `contracts/customer-profile-session/CUS-SES-001.md`. | Saiful's run; mobile test. |
+| CUS-SES-002 | `POST /api/v1/customer/update_uuid` | 2026-12-08: uuid stored (DB verified), data 'success', message is the uuid; missing uuid '0'; token negatives 401. Contract: `contracts/customer-profile-session/CUS-SES-002.md`. | Saiful's run; mobile test. |
+| CUS-SES-003 | `POST /api/v1/customer/update_location` | 2026-12-08: location and coordinates stored (DB verified); partial update; empty body 0 from an SQL error; non-numeric and over-long values accepted or silently cut. Contract: `contracts/customer-profile-session/CUS-SES-003.md`. | Saiful's run; mobile test. |
+| CUS-SES-004 | `POST /api/v1/customer/logout` | 2026-12-08: login Offline, token and device_token emptied, device row kept (DB verified); ended token rejected 401 after about 50 ms; login again issues a new token. Contract: `contracts/customer-profile-session/CUS-SES-004.md`. | Empty-token lookup after logout (KI-SEC-014); Saiful's run; mobile test. |
 
 ## Duplicate, disabled and unreachable routes
 
@@ -161,13 +171,13 @@ Auth: `KEY` = API key only, `SESSION` = API key + session token, `NONE` = no che
 | APP-BOOT-002 | POST | `/api/v1/driver/api_version` | KEY | P0 | BACKEND_VERIFIED | AVAILABLE | `modules/v1/Driver/route.js:2440` |
 | APP-BOOT-003 | POST | `/api/v1/customer/get_service_city_list` | KEY | P0 | BACKEND_VERIFIED | AVAILABLE | `modules/v1/Customer/route.js:2250` |
 | APP-BOOT-004 | POST | `/api/v1/driver/get_service_city_list` | KEY | P0 | BACKEND_VERIFIED | AVAILABLE | `modules/v1/Driver/route.js:2223` |
-| APP-BOOT-005 | POST | `/api/v1/customer/terms_and_condition` | KEY | P1 | BLOCKED | MISSING_COLUMN, REQUIRES_APPROVED_CONTENT | `modules/v1/Customer/route.js:2220` |
+| APP-BOOT-005 | POST | `/api/v1/customer/terms_and_condition` | KEY | P1 | BLOCKED | REQUIRES_APPROVED_CONTENT | `modules/v1/Customer/route.js:2220` |
 
 ### 01.01 Customer: Authentication and Registration
 
 | API ID | Method | Endpoint | Auth | Priority | Status | Database | Source |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| CUS-AUTH-001 | POST | `/api/v1/customer/otp_verification` | KEY | P0 | BLOCKED | REQUIRES_APPROVED_TEST_DATA | `modules/v1/Customer/route.js:19` |
+| CUS-AUTH-001 | POST | `/api/v1/customer/otp_verification` | KEY | P0 | BACKEND_VERIFIED | REQUIRES_TEST_DATA, local table otherwise empty). Admin panel entity expects insert_by, not otp (KI-DEP-010) | `modules/v1/Customer/route.js:19` |
 | CUS-AUTH-002 | POST | `/api/v1/customer/verification` | KEY | P0 | BACKEND_VERIFIED | AVAILABLE | `modules/v1/Customer/route.js:182` |
 | CUS-AUTH-003 | POST | `/api/v1/customer/verify_referral_code` | KEY | P1 | BACKEND_VERIFIED | AVAILABLE | `modules/v1/Customer/route.js:231` |
 | CUS-AUTH-004 | POST | `/api/v1/customer/signup` | KEY | P0 | BACKEND_VERIFIED | MISSING_COLUMN, REQUIRES_SEED_DATA | `modules/v1/Customer/route.js:374` |
@@ -177,17 +187,17 @@ Auth: `KEY` = API key only, `SESSION` = API key + session token, `NONE` = no che
 
 | API ID | Method | Endpoint | Auth | Priority | Status | Database | Source |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| CUS-PRO-001 | POST | `/api/v1/customer/details` | SESSION | P0 | DISCOVERED | AVAILABLE | `modules/v1/Customer/route.js:592` |
-| CUS-PRO-002 | POST | `/api/v1/customer/edit_profile` | SESSION | P1 | DISCOVERED | AVAILABLE | `modules/v1/Customer/route.js:633` |
+| CUS-PRO-001 | POST | `/api/v1/customer/details` | SESSION | P0 | BACKEND_VERIFIED | AVAILABLE | `modules/v1/Customer/route.js:592` |
+| CUS-PRO-002 | POST | `/api/v1/customer/edit_profile` | SESSION | P1 | BACKEND_VERIFIED | AVAILABLE | `modules/v1/Customer/route.js:633` |
 
 ### 01.03 Customer: Device and Session Management
 
 | API ID | Method | Endpoint | Auth | Priority | Status | Database | Source |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| CUS-SES-001 | POST | `/api/v1/customer/update_device` | SESSION | P1 | DISCOVERED | AVAILABLE | `modules/v1/Customer/route.js:742` |
-| CUS-SES-002 | POST | `/api/v1/customer/update_uuid` | SESSION | P1 | DISCOVERED | AVAILABLE | `modules/v1/Customer/route.js:2692` |
-| CUS-SES-003 | POST | `/api/v1/customer/update_location` | SESSION | P1 | DISCOVERED | AVAILABLE | `modules/v1/Customer/route.js:697` |
-| CUS-SES-004 | POST | `/api/v1/customer/logout` | SESSION | P0 | DISCOVERED | AVAILABLE | `modules/v1/Customer/route.js:1945` |
+| CUS-SES-001 | POST | `/api/v1/customer/update_device` | SESSION | P1 | BACKEND_VERIFIED | AVAILABLE | `modules/v1/Customer/route.js:742` |
+| CUS-SES-002 | POST | `/api/v1/customer/update_uuid` | SESSION | P1 | BACKEND_VERIFIED | AVAILABLE | `modules/v1/Customer/route.js:2692` |
+| CUS-SES-003 | POST | `/api/v1/customer/update_location` | SESSION | P1 | BACKEND_VERIFIED | AVAILABLE | `modules/v1/Customer/route.js:697` |
+| CUS-SES-004 | POST | `/api/v1/customer/logout` | SESSION | P0 | BACKEND_VERIFIED | AVAILABLE | `modules/v1/Customer/route.js:1945` |
 
 ### 01.04 Customer: Saved Addresses
 

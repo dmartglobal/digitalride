@@ -12,6 +12,7 @@ Evidence labels used below:
 | **Database** | Seen in a database schema or data (local Docker database, the recovered dump, or the technical lead's database, as named) |
 | **Runtime** | Observed by executing the API locally |
 | **Assumption** | Inferred; not to be relied on until confirmed |
+| **Cross-repo** | Read in the administration repositories (`adminpanel_digitalride`, `adminpanel_frontend`), as read-only reference |
 | **Question** | Needs the owner's answer (listed in section 27) |
 
 Analysis status per domain: **Analysed** (endpoints recovered and tested), **Partly analysed** (seen while analysing other endpoints), **Not yet analysed** (planned batch named).
@@ -20,7 +21,7 @@ API IDs refer to `docs/api/API_INVENTORY.csv`.
 
 ## 1. Customer identity and registration
 
-Status: **Analysed** (REC-B02). APIs: CUS-AUTH-001 to 005; profile and sessions CUS-PRO-001/002, CUS-SES-001 to 004 (REC-B03).
+Status: **Analysed** (REC-B02, REC-B03). APIs: CUS-AUTH-001 to 005; profile and sessions CUS-PRO-001/002, CUS-SES-001 to 004 (REC-B03).
 
 | Rule | Evidence |
 | --- | --- |
@@ -32,11 +33,22 @@ Status: **Analysed** (REC-B02). APIs: CUS-AUTH-001 to 005; profile and sessions 
 | A new customer is `Active` immediately (no approval step) and marked `Online` | Runtime, Database |
 | A customer who registers without a city has `city_id = 0` | Runtime (Question KI-Q-015) |
 | Phone ownership is checked with a 4-digit OTP. The server sends the OTP by SMS **and returns it to the app**; the app compares it. The server does not check an OTP at registration or login | Source, Runtime (Question KI-Q-013) |
-| Numbers listed in `tbl_static_otp` always get OTP `1234` and no SMS (used for testing and app-store review accounts, Assumption) | Source |
+| Numbers listed in `tbl_static_otp` always get OTP `1234` and no SMS (used for testing and app-store review accounts, Assumption) | Source, Runtime (REC-B03 fixture: a synthetic listed number returned OTP `1234`, no SMS) |
 | SMS goes through Grameenphone for numbers starting 13 or 17 and SSL Wireless for all others | Source |
 | Login is by phone or email, without a password. A login on a new device ends the session on every other device (one active session per customer) | Source, Runtime |
-| Only `Active` customers can log in; `Inactive`, `Deleted` and `Not Approved` get "account inactivated, contact admin". Deactivation is done outside the API (admin panel, Assumption) | Source, Database |
-| A customer without a name gets a distinct login result (`12`) so the app can ask for the profile | Source |
+| Only `Active` customers can log in; `Inactive`, `Deleted` and `Not Approved` get "account inactivated, contact admin". Deactivation is done outside the API — confirmed in the admin panel (`CustomerController.UpdateStatus` toggles `status` only) | Source, Database, Runtime (REC-B03 fixture: `Inactive` login returned `'3'`), Cross-repo |
+| A customer without a name gets a distinct login result (`12`) with a session token and the profile, so the app can ask for the name | Source, Runtime (REC-B03 fixture) |
+
+### Profile and session management (REC-B03)
+
+| Rule | Evidence |
+| --- | --- |
+| The signed-in customer is identified only by the session token; no user id is sent. `details` returns the full profile (without the password) | Source, Runtime |
+| A profile edit replaces name, email, phone and emergency contact together; all are required. Email/phone cannot duplicate another customer's. There is no re-verification of a changed email or phone, and no email-format check | Source, Runtime (KI-SEC-016, KI-DEF-028) |
+| The push token and device details are refreshed through `update_device` without changing the session token; the UUID has its own call | Source, Runtime |
+| The customer's last location (text + coordinates) is stored on the user row by a background call | Source, Runtime |
+| Logout sets the user Offline and blanks the device's session and push tokens but keeps the device row, so one device row persists per customer | Source, Runtime, Database |
+| Logout and deactivation do not immediately invalidate the plaintext token on the server (brief window after logout; a deactivated token still passes). Accepted for local development; part of the auth remediation plan before public deployment | Source, Runtime (KI-SEC-014, KI-SEC-015, KI-DEF-027) |
 
 ## 2. Driver identity and registration
 
@@ -168,6 +180,8 @@ Status: **Partly analysed**. APIs: INT-CACHE-001 to 007, INT-DOC-001 to 003, INT
 | --- | --- |
 | The .NET admin panel shares the MySQL database and maintains configuration the API only reads: service cities, app versions, CMS pages, static OTP numbers, customer status, referral bonus rules, fares, commission (each where noted in this document) | Source (no writers in this repository), CLAUDE.md |
 | Some admin actions call API endpoints that need only the app API key (KI-SEC-003) | Source |
+| The admin panel (.NET `adminpanel_digitalride`) will not run against the recovered database until ~70 views and ~55 stored procedures are restored from production; the recovered database defines none (KI-DEP-009, KI-Q-004) | Cross-repo |
+| The admin panel maintains static OTP numbers, customer status (activate/deactivate), referral bonus rules and CMS content; it removes the device row on logout | Cross-repo |
 | Dependencies to check in the admin system are listed in `docs/api/API_DEPENDENCY_MAP.md`, "Administration system dependencies" | |
 
 ## 26. Legal content and company information
@@ -178,7 +192,8 @@ Status: **Analysed** for terms (REC-B01). API: APP-BOOT-005.
 | --- | --- |
 | Terms and conditions are `tbl_cms_pages` row id 1, English in `contents`, Bangla expected in `contents_bn` | Source |
 | The app receives English only for `Accept-Language` exactly `en` or `English`; anything else asks for Bangla | Source, Runtime |
-| `contents_bn` exists in no available schema (migration 005 proposed) | Database |
+| `contents_bn` is in no original schema; migration 005 added it to the local database (2026-12-08). The admin `CmsPages` entity does not define it (it has `user_type` instead), so the admin panel does not write Bangla terms — the column's production origin is still unknown (KI-Q-009) | Database, Cross-repo |
+| The admin CMS saves `contents` as ASCII and reads it as UTF-8, which would corrupt non-ASCII (Bangla) terms entered through the current admin code — flagged for admin recovery | Cross-repo |
 | Technical lead's database: English terms present (names Digital Ride Ltd, 33,614 bytes; needs company confirmation); Privacy Policy and About Us are Lorem Ipsum placeholders; no Bangla terms | Database (technical lead) |
 | The company provides and approves all legal text; the recovery team does not write it | Instruction |
 
@@ -195,3 +210,5 @@ Status: **Analysed** for terms (REC-B01). API: APP-BOOT-005.
 | BQ-07 | Which cities does DigitalRide serve for the demonstration? (KI-Q-010) | 4 |
 | BQ-08 | Are the English terms in the database current? Who supplies the Bangla terms, the Privacy Policy and About Us? (KI-Q-009) | 26 |
 | BQ-09 | Should a customer be able to stay signed in on more than one device? (today: no) | 1 |
+| BQ-10 | Should logout and account deactivation immediately end existing sessions on the server? (today: not fully — KI-SEC-014, KI-SEC-015, KI-Q-016) | 1 |
+| BQ-11 | May a customer change their login email or phone without re-verifying it? (today: yes — KI-SEC-016, KI-Q-017) | 1 |

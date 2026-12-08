@@ -90,6 +90,8 @@ $RECYCLE.BIN/
 # Schema files are source code, not dumps
 !database/migrations/*.sql
 !docker/mysql/bootstrap/*.sql
+# Synthetic, development-only test fixtures (no real data)
+!testing/fixtures/*.sql
 
 # ==========================================
 # Docker / local development overrides
