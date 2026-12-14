@@ -597,7 +597,10 @@ var Driver = {
                                         last_login: dateFormat('yyyy-mm-dd HH:MM:ss'),
                                         login: "Online"
                                     };
-                                    Driver.update_driver(globals.login_user_id,login_params)
+                                    // Use this request's driver id, not the process-wide
+                                    // globals.login_user_id, which concurrent requests overwrite
+                                    // during the awaits above (REC-REV-001, REC-FIX-002).
+                                    Driver.update_driver(result[0].id,login_params)
                                     //callback(response);
                                 }
                             });

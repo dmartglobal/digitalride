@@ -3077,8 +3077,13 @@ var Customer = {
         }
         // Wait for the update and report its result, instead of answering success
         // before the write runs (KI-DEF-024). Parameterised (KI-SEC class).
-        con.query("UPDATE tbl_user_device SET ? WHERE user_id = ?", [params, req.user_id], function (err, result, fields) {
-            if (err) {
+        // Only the authenticated customer's own Customer device row is updated, so a
+        // driver session cannot change its push token through this endpoint
+        // (REC-REV-006). affectedRows counts matched rows (the mysql driver sets
+        // CLIENT_FOUND_ROWS by default): 0 means no such row. An identical update still
+        // matches 1 row and succeeds; changedRows would be 0, so it is not used.
+        con.query("UPDATE tbl_user_device SET ? WHERE user_type = 'Customer' AND user_id = ?", [params, req.user_id], function (err, result, fields) {
+            if (err || !result || result.affectedRows === 0) {
                 callback(null, t('text_user_err'), 0);
             } else {
                 callback(true, t('device_updated_success'), 1);
@@ -3210,19 +3215,64 @@ var Customer = {
     },
 
     // Logout
-    logout: function (req, callback) {
-        // Mark the user Offline (not security-critical, left fire-and-forget).
-        Customer.update_customer(req, { login: 'Offline' });
-        // Clear the session and push tokens, and only then answer, so the token
-        // is actually revoked before the client sees success (KI-DEF-027). This
-        // closes the brief window in which the old token still worked.
-        con.query(
-            "UPDATE tbl_user_device SET ? WHERE user_type = 'Customer' AND user_id = ?",
-            [{ token: '', device_token: '' }, req],
-            function (err, result, fields) {
-                callback(true, t('customer_logout'), 1);
+    // user_id is req.user_id, set by common.validate_token from the session token.
+    // Clearing the session/push tokens and marking the customer Offline run in one
+    // transaction on one pooled connection: success is returned only after both
+    // writes commit, and any failure rolls both back, so the token is never left
+    // valid behind a success response and no partial state is kept (KI-DEF-027,
+    // REC-REV-005). Both writes are limited to user_type 'Customer', so a driver
+    // session cannot log out through this endpoint.
+    logout: function (user_id, callback) {
+        const fail = function () {
+            callback(null, t('text_user_err'), 0);
+        };
+        if (!Number.isInteger(Number(user_id)) || Number(user_id) <= 0) {
+            return fail();
+        }
+        con.getConnection(function (err, connection) {
+            if (err) {
+                return fail();
             }
-        );
+            const rollback = function () {
+                connection.rollback(function () {
+                    connection.release();
+                    fail();
+                });
+            };
+            connection.beginTransaction(function (err) {
+                if (err) {
+                    connection.release();
+                    return fail();
+                }
+                // affectedRows counts matched rows (the mysql driver sets CLIENT_FOUND_ROWS
+                // by default), so 0 means there is no such Customer row.
+                connection.query(
+                    "UPDATE tbl_user_device SET ? WHERE user_type = 'Customer' AND user_id = ?",
+                    [{ token: '', device_token: '' }, user_id],
+                    function (err, result) {
+                        if (err || !result || result.affectedRows === 0) {
+                            return rollback();
+                        }
+                        connection.query(
+                            "UPDATE tbl_user SET ? WHERE user_type = 'Customer' AND id = ?",
+                            [{ login: 'Offline' }, user_id],
+                            function (err, result) {
+                                if (err || !result || result.affectedRows === 0) {
+                                    return rollback();
+                                }
+                                connection.commit(function (err) {
+                                    if (err) {
+                                        return rollback();
+                                    }
+                                    connection.release();
+                                    callback(true, t('customer_logout'), 1);
+                                });
+                            }
+                        );
+                    }
+                );
+            });
+        });
     },
 
     /*
