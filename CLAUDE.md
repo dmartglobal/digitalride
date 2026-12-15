@@ -196,6 +196,11 @@ Report these if they block a task; fix only when asked.
 ## Secrets and safety
 
 - `.env`, `pem/`, `*.p8`, and database dumps are git-ignored. Keep them so.
+  `pem/` and `*.p8` were only added to `.gitignore` under REC-SEC-001. Before
+  that, the APNs key `pem/AuthKey_*.p8` was tracked and pushed (from the initial
+  commit onwards), so it is still in Git history. Treat that key as compromised
+  until the Apple developer account owner revokes it. Do not rewrite history
+  without approval.
 - Use only local, non-production credentials (`.env.example`).
 - External integrations (SMS, IBBL, bKash, S3, push, MQTT host) are not
   configured for local use. Do not point them at production.

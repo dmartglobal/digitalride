@@ -26,6 +26,10 @@ pnpm-debug.log*
 secrets/
 credentials/
 
+# Push-notification private keys (REC-SEC-001)
+pem/
+*.p8
+
 # ==========================================
 # Logs
 # ==========================================
