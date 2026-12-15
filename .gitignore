@@ -12,6 +12,8 @@ pnpm-debug.log*
 .env
 .env.*
 !.env.example
+!.env.staging.example
+!.env.staging.api.example
 
 # Private keys, certificates and credentials
 *.pem
@@ -112,4 +114,6 @@ docker-compose.override.yml
 # Optional local configuration
 # ==========================================
 
-
+# Staging application credentials
+api.env
+**/api.env

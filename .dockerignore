@@ -20,3 +20,7 @@ coverage/
 
 *.sql
 *.sql.gz
+
+# Staging application credentials
+api.env
+**/api.env

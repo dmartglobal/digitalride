@@ -1,0 +1,104 @@
+name: digitalride-staging
+
+services:
+  mysql:
+    build:
+      context: ./docker/mysql
+      dockerfile: Dockerfile
+    image: digitalride-mysql:staging
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: digitalridemain
+      MYSQL_USER: digitalride
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Required}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Required}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - backend
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - MYSQL_PWD="$$MYSQL_ROOT_PASSWORD" mysql -uroot -h localhost -Nse 'SELECT 1' >/dev/null
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: digitalride-api:staging
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - ${STAGING_API_ENV_FILE:?Required}
+    environment:
+      PORT: "7071"
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_USER: digitalride
+      DB_PASSWORD: ${MYSQL_PASSWORD:?Required}
+      DB_NAME: digitalridemain
+      REDIS_CONNECTION_URL: redis://redis:6379
+      ENABLE_SCHEDULED_JOBS: "false"
+      ENABLE_DEV_USER_LIST: "false"
+      BASE_URL: "http://localhost:7071/"
+    networks:
+      - backend
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "require('http').get('http://127.0.0.1:7071/', r => {r.resume(); process.exit(0)}).on('error', () => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  gateway:
+    build:
+      context: .
+      dockerfile: docker/nginx/Dockerfile.staging
+    image: digitalride-gateway:staging
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${STAGING_GATEWAY_PORT:-7071}:80"
+    networks:
+      - backend
+      - ingress
+
+volumes:
+  mysql_data:
+  redis_data:
+
+networks:
+  backend:
+    driver: bridge
+    internal: true
+
+  ingress:
+    driver: bridge
