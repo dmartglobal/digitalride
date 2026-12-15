@@ -1,6 +1,6 @@
 {
   "info": {
-    "name": "DigitalRide API",
+    "name": "DigitalRide API - Release 1",
     "description": "Legacy backend recovery collection. Select DigitalRide - Local (any endpoint on localhost) or DigitalRide - Staging (Release 1: only the four approved bootstrap endpoints, POST only; see docs/mobile/POSTMAN_STAGING_SETUP.md), and set api_key, encryption_key and encryption_iv (see docs/API_TESTING.md).\n\nFolders and request names follow the functional groups and API IDs in docs/api/API_INVENTORY.csv.\n\nEach request declares how it is tested with Postman-only X-DR-* headers (X-DR-Auth, X-DR-Expect-Code, ...). The collection scripts read them, remove them, and add the encrypted api-key and token headers. They do not change backend authorization.\n\nUse synthetic accounts only. Open Visualize to inspect decrypted, redacted responses. Not approved for production.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },

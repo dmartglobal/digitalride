@@ -18,7 +18,7 @@ These are **not** available on shared staging yet:
 | --- | --- |
 | Branch | `feature/rec-deploy-003-release-1` |
 | Release commit | `629690d4fc293518b0bc739d8c37d83cdd65b19a` |
-| Contains | Staging infrastructure (`0ac6cab`), the staging Postman environment (`3c16390`), REC-SEC-001 key removal (`a67823c`), the Release 1 gateway allowlist (`629690d`). The Postman staging guard (REC-POSTMAN-005) is pending review and commit. |
+| Contains | Staging infrastructure (`0ac6cab`), the staging Postman environment (`3c16390`), REC-SEC-001 key removal (`a67823c`), the Release 1 gateway allowlist (`629690d`), the Postman staging guard (REC-POSTMAN-005, `bc2ca25`) and the Release 1 collection name (REC-POSTMAN-007). The backend, gateway and environment are unchanged since `629690d`. |
 | Backend code | Recovery state as of `d18feab`. Later recovery fixes are **not** included. |
 | Base URL | `https://stagingapi.digitalrideglobal.com/api/v1` |
 
@@ -75,7 +75,7 @@ All four endpoints sit under the Postman folder `00 — Application Bootstrap an
 ## 6. Known limitations
 
 1. **The Postman collection allows only the Release 1 staging requests.** With the staging environment, it sends only `POST` requests to the four exact endpoint URLs and never follows redirects. Everything else stops before sending; on localhost it behaves as before (REC-POSTMAN-005).
-   - Older copies of the collection fail in Postman's legacy script sandbox with `Identifier 'CryptoJS' has already been declared`. Always use the copy from the release branch.
+   - The collection is named **DigitalRide API - Release 1** in Postman. Earlier imports are named **DigitalRide API**; older ones are localhost-only: with the staging environment they stop requests with `This recovery collection is restricted to localhost.`, and some fail with `Identifier 'CryptoJS' has already been declared`. Postman may keep the old collection when you import again. Do not reuse it: import the Release 1 collection from the release branch and delete the old one ([POSTMAN_STAGING_SETUP.md §2](POSTMAN_STAGING_SETUP.md)).
 2. `api_version` responses have no `code` or `message` (KI-DEF-017).
 3. The city list returns a numeric `code`, while other endpoints use strings.
 4. The city list fails with code `0` for an `Accept-Language` other than `en` or `bn` (KI-DEF-020).
@@ -141,14 +141,14 @@ Signup, OTP, referral, driver authentication, rides and payments are later relea
 | Real Express API, authenticated loopback acceptance on the VPS | **Completed**: all four endpoints return correct encrypted responses (contract-based review); missing credentials give 401; restricted endpoints give 403 | Technical lead, 15 Dec 2026 |
 | Postman staging guard (REC-POSTMAN-005) | **Completed offline**: 28 grouped checks passed (27 acceptance checks and 1 baseline characterisation) in Newman, in legacy and non-legacy sandbox modes, with mock servers and synthetic credentials; the live server was not contacted | `testing/postman/run_postman_safety_tests.sh` |
 | External HTTPS activation | **Completed**: 9 unauthenticated external checks passed with SSL verification; the four Release 1 endpoints return 401, and `customer/login`, `customer/signup`, `customer/otp_verification`, `driver/login` and `customer/gp_send_sms` return 403 | Technical lead, 15 Dec 2026, from an authorized development computer |
-| Authenticated external Postman Desktop acceptance (P1-P5, N1-N8, B1) | **Pending** | §11 |
+| Authenticated external Postman Desktop acceptance (P1-P5, N1-N8, B1) | **In progress**: P1 succeeded (HTTP 200 in 72 ms, api-key accepted, response decrypted, version `1.0.0`); P2-P5, N1-N8 and B1 are **pending** | Technical lead, 15 Dec 2026, Postman Desktop, collection **DigitalRide API - Release 1**; §11 |
 | Mobile application compatibility (encryption, headers, base URL) | **Pending** | Mobile source review and §11 |
 
 ## 11. Test results (to complete after live testing)
 
 | # | Test | Tester | Date | HTTP | Business code / data | Result | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| P1 | `APP-BOOT-001 — Customer API Version` (expect 200, `data.version`, no code) | | | | | | |
+| P1 | `APP-BOOT-001 — Customer API Version` (expect 200, `data.version`, no code) | Technical lead | 15 Dec 2026 | 200 | `data.version` = `1.0.0` | Passed | Postman Desktop, external HTTPS; 72 ms; api-key accepted; response decrypted; collection **DigitalRide API - Release 1** |
 | P2 | `APP-BOOT-002 — Driver API Version` (expect 200, `data.version`, no code) | | | | | | |
 | P3 | `APP-BOOT-003 — Customer Service City List` (expect 200, code 1, `id`/`name`) | | | | | | |
 | P4 | `APP-BOOT-003 — Customer Service City List (Bangla)` (expect 200, code 1, `id`/`name_bn`) | | | | | | |

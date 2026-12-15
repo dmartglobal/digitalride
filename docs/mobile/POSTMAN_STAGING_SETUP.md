@@ -9,7 +9,9 @@ Staging base URL: `https://stagingapi.digitalrideglobal.com/api/v1`.
 > - External HTTPS access: **active**. The technical lead ran 9 external checks from an authorized computer, without credentials, and all passed with SSL certificate verification:
 >   - the four Release 1 endpoints returned HTTP 401;
 >   - `customer/login`, `customer/signup`, `customer/otp_verification`, `driver/login` and `customer/gp_send_sms` returned HTTP 403.
-> - Authenticated Postman Desktop testing (§5): **pending**. This guide is what you will follow.
+> - Authenticated Postman Desktop testing (§5): **in progress**.
+>   - First authenticated external request succeeded. The technical lead ran `APP-BOOT-001 — Customer API Version` (row P1) against live staging from Postman Desktop on 15 Dec 2026: HTTP 200 OK in 72 ms, api-key authentication succeeded, the encrypted response decrypted, and it returned API version `1.0.0`.
+>   - Rows P2-P5, N1-N8 and B1 are still **pending**. This guide is what you will follow.
 
 ## 1. What you can test
 
@@ -27,13 +29,15 @@ All of them are in folder **`00 — Application Bootstrap and Shared Services`**
 ## 2. Import
 
 1. Open **Postman Desktop**. Use the desktop app, not the browser version.
-2. **Import** `testing/postman/DigitalRide.postman_collection.json`. It appears as **DigitalRide API**.
+2. **Import** `testing/postman/DigitalRide.postman_collection.json`. It appears as **DigitalRide API - Release 1**.
 3. **Import** `testing/postman/Staging.postman_environment.json`. It appears as **DigitalRide - Staging**.
 4. Select **DigitalRide - Staging** in the environment selector (top right).
 5. Open the environment and check that `base_url` is exactly `https://stagingapi.digitalrideglobal.com/api/v1`: no trailing slash, no spaces, lower case.
 6. Turn off redirects as a second safeguard: **Settings → General → Automatically follow redirects: OFF**. The collection already disables redirect following.
 
 Keep one staging environment only. Do not create or import duplicates.
+
+> **Already imported an earlier copy?** Earlier copies of this file appear in Postman as **DigitalRide API**. Older ones send requests only to localhost: with the staging environment they stop every request with `This recovery collection is restricted to localhost.` Postman may keep an old collection when you import again. **Do not reuse any DigitalRide API collection.** Import the Release 1 collection, check that **DigitalRide API - Release 1** appears in the sidebar, and run requests only from it. Delete the old **DigitalRide API** collection so it cannot be selected by mistake. The technical lead's first staging run worked only after importing the collection under the Release 1 name.
 
 ## 3. Credentials
 
@@ -123,7 +127,8 @@ Record the results in [MOBILE_STAGING_HANDOVER.md §11](MOBILE_STAGING_HANDOVER.
 | `... must contain only the value after "=" ...` | Pasted with `NAME=`, quotes or spaces | Paste the value only |
 | `Encryption IV must contain exactly 16 ASCII bytes.` | Wrong IV | Copy it again |
 | `Legacy encryption compatibility check failed.` | Postman's crypto library misbehaves | Report your Postman version |
-| `Identifier 'CryptoJS' has already been declared` | You are using an old copy of the collection | Re-import the collection from the release branch |
+| `Identifier 'CryptoJS' has already been declared` | You are using an old copy of the collection | Delete the old **DigitalRide API** collection and import **DigitalRide API - Release 1** (§2) |
+| `This recovery collection is restricted to localhost.` | You are running the request from the old localhost-only **DigitalRide API** collection | Use **DigitalRide API - Release 1** (§2) |
 | HTTP 401 with code `-1` on a positive request | The credentials do not match staging | Check all three values with the technical lead |
 | HTTP 401 and "Response decrypted successfully" fails | Wrong `encryption_key` or `encryption_iv` | As above |
 | HTTP 403 HTML page | The staging gateway blocked the path | Report it if it happens on a §5 request |

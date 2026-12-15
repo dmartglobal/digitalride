@@ -6,7 +6,7 @@ This document describes the contract **as the backend implements it** at release
 
 The technical lead confirmed it on staging on 15 Dec 2026. Authenticated, encrypted requests made from the VPS itself returned the responses in §6 for all four endpoints, and a review against the contract found them correct.
 
-External HTTPS access is active. The technical lead's 9 unauthenticated external checks passed, with SSL certificate verification: the four Release 1 endpoints returned 401, and five blocked endpoints returned 403. Authenticated external testing from Postman Desktop and from the apps is still pending.
+External HTTPS access is active. The technical lead's 9 unauthenticated external checks passed, with SSL certificate verification: the four Release 1 endpoints returned 401, and five blocked endpoints returned 403. The first authenticated external request also succeeded: the technical lead ran `APP-BOOT-001 — Customer API Version` (row P1) against live staging from Postman Desktop on 15 Dec 2026: HTTP 200 OK in 72 ms, api-key authentication succeeded, the encrypted response decrypted, and it returned API version `1.0.0`. The remaining authenticated Postman Desktop tests and all testing from the apps are still pending.
 
 It has **not** been checked against the mobile app source code; open questions are listed in §9. No credential values appear here.
 
@@ -158,5 +158,5 @@ These items need answers from the mobile source code, with exact file and line r
 - `modules/v1/Customer/route.js:2264, 2406`; `modules/v1/Driver/route.js:2223, 2440`.
 - `server.js:61-63`: body parsers; `server.js:68-74`: locale.
 - `node_modules/cryptlib` 1.0.3 `_encryptDecrypt`: AES-256-CBC, key and IV taken from characters.
-- `testing/postman/DigitalRide.postman_collection.json`: collection pre-request (`deriveKey`, `encrypt`, self-test vector, and the staging destination guard) and test script (`decrypt`).
+- `testing/postman/DigitalRide.postman_collection.json` (shown in Postman as **DigitalRide API - Release 1**; do not use an earlier **DigitalRide API** import, which may be localhost-only): collection pre-request (`deriveKey`, `encrypt`, self-test vector, and the staging destination guard) and test script (`decrypt`).
 - `docker/nginx/staging.conf`: allowlist, POST-only, 256 KiB limit.
