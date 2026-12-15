@@ -209,3 +209,26 @@ external integrations. Runtime network isolation is mandatory.
 
 Independent staging API_KEY, KEY and IV values must be
 coordinated with the mobile development team.
+
+## REC-DEPLOY-003A Release 1 amendment
+
+Date: 2026-12-15
+
+The gateway allowlist is reduced to the four Release 1
+endpoints and supersedes the 12-endpoint candidate list:
+
+- POST /api/v1/customer/api_version
+- POST /api/v1/customer/get_service_city_list
+- POST /api/v1/driver/api_version
+- POST /api/v1/driver/get_service_city_list
+
+The eight Release 2 customer endpoints (verification, login,
+details, edit_profile, update_device, update_uuid,
+update_location, logout) are blocked and covered by the
+blocked-route tests.
+
+Gateway regression scenarios: 37
+Expected mock upstream requests: 4
+
+The test runner accepts GATEWAY_IMAGE to test a review build;
+the default remains digitalride-gateway:staging.

@@ -9,6 +9,12 @@ INGRESS=dr_gateway_test_ingress
 API=dr_gateway_test_api
 GATEWAY=dr_gateway_test_nginx
 
+# Gateway image under test; override to test a review build.
+GATEWAY_IMAGE="${GATEWAY_IMAGE:-digitalride-gateway:staging}"
+
+# Release 1 allowlist: four endpoints, one request each.
+EXPECTED_UPSTREAM=4
+
 echo "=== TEST RESOURCE PRECHECK ==="
 
 for name in "$API" "$GATEWAY"; do
@@ -31,7 +37,7 @@ if ss -H -ltn 'sport = :17071' | grep -q .; then
 fi
 
 docker image inspect node:18-bullseye-slim >/dev/null
-docker image inspect digitalride-gateway:staging >/dev/null
+docker image inspect "$GATEWAY_IMAGE" >/dev/null
 
 cleanup() {
     echo "=== CLEANUP ==="
@@ -65,7 +71,7 @@ docker run -d \
     --name "$GATEWAY" \
     --network "$INGRESS" \
     -p 127.0.0.1:17071:80 \
-    digitalride-gateway:staging
+    "$GATEWAY_IMAGE"
 
 docker network connect "$BACKEND" "$GATEWAY"
 
@@ -81,8 +87,8 @@ count=$(docker logs "$API" 2>&1 | wc -l)
 
 echo "Upstream requests: $count"
 
-if [ "$count" -ne 12 ]; then
-    echo "FAIL: Expected exactly 12 upstream requests"
+if [ "$count" -ne "$EXPECTED_UPSTREAM" ]; then
+    echo "FAIL: Expected exactly $EXPECTED_UPSTREAM upstream requests"
     exit 1
 fi
 

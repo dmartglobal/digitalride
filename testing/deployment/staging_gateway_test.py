@@ -6,6 +6,7 @@ Run only against an isolated mock upstream.
 Never run this suite against a real application backend.
 """
 
+import os
 import subprocess
 import sys
 
@@ -15,6 +16,12 @@ MOCK_RESPONSE = "MOCK_UPSTREAM_REACHED"
 ALLOWED = [
     "/api/v1/customer/api_version",
     "/api/v1/customer/get_service_city_list",
+    "/api/v1/driver/api_version",
+    "/api/v1/driver/get_service_city_list",
+]
+
+BLOCKED = [
+    # Release 2 endpoints, deferred until technical lead acceptance.
     "/api/v1/customer/verification",
     "/api/v1/customer/login",
     "/api/v1/customer/details",
@@ -23,11 +30,9 @@ ALLOWED = [
     "/api/v1/customer/update_uuid",
     "/api/v1/customer/update_location",
     "/api/v1/customer/logout",
-    "/api/v1/driver/api_version",
-    "/api/v1/driver/get_service_city_list",
-]
-
-BLOCKED = [
+    # Canonical-shaped routes that must never be exposed.
+    "/api/v1/customer/gp_send_sms",
+    "/api/v1/bkash-payment/grant-token",
     "/api/v1/customer/verify_referral_code",
     "/api/v1/customer/signup",
     "/api/v1/customer/otp_verification",
@@ -96,7 +101,7 @@ def run_test(method, path, expected):
     ]
 
     if method == "HEAD":
-        command += ["--head", "--output", "/dev/null"]
+        command += ["--head", "--output", os.devnull]
     else:
         command += ["-X", method]
 
